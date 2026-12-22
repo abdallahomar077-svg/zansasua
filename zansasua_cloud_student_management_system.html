@@ -1,0 +1,3178 @@
+<!DOCTYPE html>
+<html lang="sw">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ZANSASUA — Cloud Student Management System</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-app-compat.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-firestore-compat.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+      overflow-x: hidden;
+    }
+    .watermark-bg {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0.045;
+    }
+    .watermark-bg img,
+    .watermark-bg svg {
+      width: min(72vw, 460px);
+      height: min(72vw, 460px);
+      object-fit: contain;
+    }
+    .app-layer {
+      position: relative;
+      z-index: 1;
+    }
+    .tab-scroll::-webkit-scrollbar {
+      height: 4px;
+    }
+    .tab-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #fff !important; }
+      .print-card { box-shadow: none !important; border: 1px solid #cbd5e1 !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+  <!-- Background Watermark -->
+  <div id="watermarkContainer" class="watermark-bg no-print" aria-hidden="true"></div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-[calc(100%-2rem)] no-print"></div>
+
+  <!-- Confirmation / Info Modal -->
+  <div id="modalOverlay" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm items-center justify-center p-4 no-print">
+    <div id="modalBox" class="bg-white rounded-2xl shadow-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto border border-slate-200">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100 sticky top-0 bg-white z-10">
+        <h3 id="modalTitle" class="font-bold text-slate-900 text-base"></h3>
+        <button id="modalCloseBtn" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="modalBody" class="p-5 text-sm text-slate-700"></div>
+      <div id="modalFooter" class="px-5 py-3.5 border-t border-slate-100 bg-slate-50 flex justify-end gap-2 rounded-b-2xl"></div>
+    </div>
+  </div>
+
+  <!-- Main App Root -->
+  <div id="app" class="app-layer min-h-screen flex flex-col"></div>
+
+  <script>
+    // =========================================================================
+    // 1. FIREBASE CONFIGURATION (ZANSASUA CLOUD PROJECT)
+    // =========================================================================
+    const firebaseConfig = {
+      apiKey: "AIzaSyDguF6Tz4XuCmrLII2r3jemm8FJOdN2iZY",
+      authDomain: "zansasua.firebaseapp.com",
+      projectId: "zansasua",
+      storageBucket: "zansasua.firebasestorage.app",
+      messagingSenderId: "172562933727",
+      appId: "1:172562933727:web:7476ce816b0602e0f3c66a",
+      measurementId: "G-SMVG568F6G"
+    };
+
+    // =========================================================================
+    // 2. DEFAULT ZANSASUA EMBLEM SVG (REPLACED AUTOMATICALLY IF ADMIN UPLOADS LOGO)
+    // =========================================================================
+    const DEFAULT_LOGO_SVG = `
+      <svg viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-full h-full">
+        <defs>
+          <linearGradient id="zanGrad" x1="0" y1="0" x2="120" y2="120" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#065f46"/>
+            <stop offset="100%" stop-color="#0284c7"/>
+          </linearGradient>
+        </defs>
+        <circle cx="60" cy="60" r="56" fill="url(#zanGrad)" stroke="#fbbf24" stroke-width="4"/>
+        <circle cx="60" cy="60" r="46" fill="none" stroke="rgba(255,255,255,0.35)" stroke-width="1.5" stroke-dasharray="4 3"/>
+        <path d="M60 22L88 34V58C88 76 75 90 60 97C45 90 32 76 32 58V34L60 22Z" fill="#ffffff" fill-opacity="0.15" stroke="#fbbf24" stroke-width="2.5"/>
+        <path d="M44 52L60 44L76 52L60 60L44 52Z" fill="#fbbf24"/>
+        <path d="M49 56V67C49 71 54 74 60 74C66 74 71 71 71 67V56" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round"/>
+        <text x="60" y="90" text-anchor="middle" fill="#ffffff" font-family="Inter,sans-serif" font-weight="800" font-size="11" letter-spacing="1">ZANSASUA</text>
+      </svg>
+    `;
+
+    // =========================================================================
+    // 3. TRANSLATIONS (BILINGUAL SW / EN)
+    // =========================================================================
+    const I18N = {
+      sw: {
+        appTitle: "ZANSASUA",
+        appSubtitle: "Mfumo wa Usajili na Kumbukumbu za Wanafunzi",
+        cloudSynced: "Mtandaoni (Cloud)",
+        cloudConnecting: "Inaunganisha...",
+        cloudOffline: "Hali ya Kifaa (Offline)",
+        cloudHelpBtn: "Maelekezo ya Cloud",
+        loginAdmin: "Kiongozi / Admin",
+        loginStudent: "Mwanafunzi",
+        registerStudent: "Jisajili",
+        username: "Jina la Mtumiaji (Username)",
+        password: "Nenosiri (Password)",
+        rememberMe: "Nikumbuke (Remember me)",
+        signIn: "Ingia kwenye Mfumo",
+        forgotPassword: "Umesahau Password?",
+        systemVisits: "Waliotembelea Mfumo",
+        adminLogins: "Viongozi",
+        studentLogins: "Wanafunzi",
+        logout: "Toka",
+        dashboard: "Dashibodi",
+        students: "Wanafunzi",
+        results: "Matokeo",
+        payments: "Malipo (Mchango)",
+        comments: "Maoni",
+        announcements: "Matangazo",
+        postAnnouncement: "Weka Tangazo",
+        editAnnouncement: "Hariri Tangazo",
+        announcementTitle: "Kichwa cha Tangazo",
+        announcementMessage: "Ujumbe wa Tangazo",
+        announcementPriority: "Aina ya Tangazo",
+        priorityNormal: "Kawaida",
+        priorityUrgent: "Muhimu / Haraka",
+        pinAnnouncement: "Bandika juu (Pin)",
+        pinnedLabel: "Limebandikwa",
+        urgentLabel: "MUHIMU",
+        postedBy: "Limetumwa na",
+        noAnnouncements: "Hakuna tangazo lililowekwa bado.",
+        latestAnnouncements: "Matangazo ya Hivi Karibuni",
+        viewAllAnnouncements: "Ona Matangazo Yote",
+        allSemesters: "Semester Zote",
+        withResults: "Wenye Matokeo",
+        withoutResults: "Wasio na Matokeo",
+        uploadedFiles: "Faili Zilizopakiwa",
+        addGpa: "Ongeza GPA",
+        resultsSummary: "Orodha ya Matokeo ya Wanafunzi",
+        activityLog: "Kumbukumbu",
+        controls: "Udhibiti",
+        myProfile: "Taarifa Zangu",
+        myResults: "Matokeo Yangu",
+        myPayments: "Malipo Yangu",
+        messageLeader: "Maoni kwa Kiongozi",
+        totalStudents: "Jumla ya Wanafunzi",
+        pendingApproval: "Wanaosubiri Idhini",
+        totalCollected: "Jumla ya Mchango",
+        outstandingBalance: "Salio Linalodaiwa",
+        fullName: "Majina Kamili",
+        regNo: "Namba ya Usajili",
+        gender: "Jinsia",
+        male: "Mwanaume",
+        female: "Mwanamke",
+        origin: "Anapotokea (Wilaya / Mkoa)",
+        course: "Kozi Anayosoma",
+        year: "Mwaka wa Kuanza Masomo",
+        sponsorship: "Aina ya Udhamini",
+        email: "Barua Pepe (Email)",
+        phone: "Namba ya Simu",
+        kinPhone: "Simu ya Mtu wa Karibu",
+        passportPhoto: "Picha ya Pasipoti",
+        save: "Hifadhi",
+        cancel: "Ghairi",
+        delete: "Futa",
+        edit: "Hariri",
+        view: "Tazama",
+        printCard: "Chapisha Kadi",
+        approve: "Idhinisha",
+        reject: "Kataa",
+        approved: "Imeidhinishwa",
+        pending: "Inasubiri Idhini",
+        rejected: "Imekataliwa",
+        addStudent: "Sajili Mwanafunzi",
+        searchPlaceholder: "Tafuta jina, reg no, kozi, email...",
+        allYears: "Miaka Yote",
+        allSponsorships: "Udhamini Wote",
+        allStatuses: "Hali Zote",
+        exportCsv: "Pakua CSV",
+        contributionFee: "Mchango wa Mwanafunzi (Student Contribution Fee)",
+        semester: "Semester",
+        feeAmount: "Kiasi cha Mchango (TZS)",
+        amountPaid: "Kiasi Kilicholipwa (TZS)",
+        balance: "Salio (TZS)",
+        paymentMethod: "Njia ya Malipo",
+        receiptNo: "Namba ya Risiti / Control No.",
+        paid: "Amelipa Kamili",
+        partial: "Amelipa Sehemu",
+        unpaid: "Hajalipa",
+        readOnlyFinance: "Hali ya Kusoma Pekee: Mabadiliko ya fedha yanaruhusiwa kwa Admin, Chairman, Mlezi, na Finance pekee.",
+        approvalOnlyNote: "Idhini ya usajili (Approve/Reject) inatolewa na Chairman, Finance, na Katibu pekee.",
+        resetRequests: "Maombi ya Kureset Password",
+        resetPassword: "Reset Password",
+        uploadResultFile: "Pakia Matokeo (PDF au Picha)",
+        selectLeader: "Chagua Kiongozi Husika",
+        hideIdentity: "Ficha Utambulisho Wangu (Jina na Namba ya Usajili / ID)",
+        anonymousLabel: "Siri (Anonymous)",
+        subject: "Kichwa cha Ujumbe",
+        message: "Andika Ujumbe Wako",
+        sendMessage: "Tuma Maoni",
+        sendReply: "Tuma Jibu",
+        replyPlaceholder: "Andika jibu la kiongozi hapa...",
+        allLeadersViewNote: "Admin Mkuu, Chairman, na Mlezi wanaona maoni yote ya viongozi wote.",
+        noData: "Hakuna taarifa bado.",
+        syncBannerTitle: "Data Zinaunganishwa Moja kwa Moja (Firebase Cloud)",
+        syncBannerDesc: "Taarifa zinazoingizwa kwenye simu yoyote zinaonekana papo hapo kwa viongozi na wanafunzi wote."
+      },
+      en: {
+        appTitle: "ZANSASUA",
+        appSubtitle: "Student Registration & Management System",
+        cloudSynced: "Cloud Synced",
+        cloudConnecting: "Connecting...",
+        cloudOffline: "Local Offline Mode",
+        cloudHelpBtn: "Cloud Setup Guide",
+        loginAdmin: "Leader / Admin",
+        loginStudent: "Student",
+        registerStudent: "Register",
+        username: "Username",
+        password: "Password",
+        rememberMe: "Remember me",
+        signIn: "Sign In",
+        forgotPassword: "Forgot Password?",
+        systemVisits: "System Visits",
+        adminLogins: "Leaders",
+        studentLogins: "Students",
+        logout: "Logout",
+        dashboard: "Dashboard",
+        students: "Students",
+        results: "Results",
+        payments: "Contribution Fees",
+        comments: "Comments",
+        announcements: "Announcements",
+        postAnnouncement: "Post Announcement",
+        editAnnouncement: "Edit Announcement",
+        announcementTitle: "Announcement Title",
+        announcementMessage: "Announcement Message",
+        announcementPriority: "Priority",
+        priorityNormal: "Normal",
+        priorityUrgent: "Urgent / Important",
+        pinAnnouncement: "Pin to top",
+        pinnedLabel: "Pinned",
+        urgentLabel: "URGENT",
+        postedBy: "Posted by",
+        noAnnouncements: "No announcements posted yet.",
+        latestAnnouncements: "Latest Announcements",
+        viewAllAnnouncements: "View All Announcements",
+        allSemesters: "All Semesters",
+        withResults: "With Results",
+        withoutResults: "No Results Yet",
+        uploadedFiles: "Uploaded Files",
+        addGpa: "Add GPA",
+        resultsSummary: "Student Results List",
+        activityLog: "Activity Log",
+        controls: "System Controls",
+        myProfile: "My Profile",
+        myResults: "My Results",
+        myPayments: "My Payments",
+        messageLeader: "Message Leader",
+        totalStudents: "Total Students",
+        pendingApproval: "Pending Approval",
+        totalCollected: "Total Collected",
+        outstandingBalance: "Outstanding Balance",
+        fullName: "Full Name",
+        regNo: "Registration Number",
+        gender: "Gender",
+        male: "Male",
+        female: "Female",
+        origin: "Place of Origin",
+        course: "Course of Study",
+        year: "Year of Enrollment",
+        sponsorship: "Sponsorship Type",
+        email: "Email Address",
+        phone: "Phone Number",
+        kinPhone: "Next-of-Kin Phone",
+        passportPhoto: "Passport Photo",
+        save: "Save",
+        cancel: "Cancel",
+        delete: "Delete",
+        edit: "Edit",
+        view: "View",
+        printCard: "Print Card",
+        approve: "Approve",
+        reject: "Reject",
+        approved: "Approved",
+        pending: "Pending Approval",
+        rejected: "Rejected",
+        addStudent: "Register Student",
+        searchPlaceholder: "Search name, reg no, course, email...",
+        allYears: "All Years",
+        allSponsorships: "All Sponsorships",
+        allStatuses: "All Statuses",
+        exportCsv: "Export CSV",
+        contributionFee: "Student Contribution Fee",
+        semester: "Semester",
+        feeAmount: "Contribution Fee (TZS)",
+        amountPaid: "Amount Paid (TZS)",
+        balance: "Balance (TZS)",
+        paymentMethod: "Payment Method",
+        receiptNo: "Receipt / Control No.",
+        paid: "Paid",
+        partial: "Partial",
+        unpaid: "Unpaid",
+        readOnlyFinance: "Read-Only Mode: Only Admin, Chairman, Mlezi, and Finance can edit financial records.",
+        approvalOnlyNote: "Student registration approval (Approve/Reject) is restricted to Chairman, Finance, and Secretary (Katibu).",
+        resetRequests: "Password Reset Requests",
+        resetPassword: "Reset Password",
+        uploadResultFile: "Upload Results (PDF or Image)",
+        selectLeader: "Select Target Leader",
+        hideIdentity: "Hide My Identity (Name & Registration ID)",
+        anonymousLabel: "Anonymous",
+        subject: "Subject",
+        message: "Write Your Message",
+        sendMessage: "Send Comment",
+        sendReply: "Send Reply",
+        replyPlaceholder: "Write leader reply here...",
+        allLeadersViewNote: "Super Admin, Chairman, and Mlezi can view and filter all comments across all leaders.",
+        noData: "No records found yet.",
+        syncBannerTitle: "Real-Time Firebase Cloud Sync Active",
+        syncBannerDesc: "Records entered from any phone sync automatically across all leaders and students."
+      }
+    };
+
+    // =========================================================================
+    // 4. DEFAULT 11 LEADER ACCOUNTS & ROLE PERMISSIONS
+    // =========================================================================
+    const DEFAULT_ADMINS = [
+      { id: "admin", username: "admin", password: "admin123", name: "Super Admin", titleSw: "Msimamizi Mkuu", titleEn: "Super Admin", active: true },
+      { id: "chairman", username: "chairman", password: "admin123", name: "Chairman", titleSw: "Mwenyekiti", titleEn: "Chairman", active: true },
+      { id: "mlezi", username: "mlezi", password: "admin123", name: "Mlezi (Patron)", titleSw: "Mlezi", titleEn: "Patron (Mlezi)", active: true },
+      { id: "deputy_chairman", username: "deputy_chairman", password: "admin123", name: "Deputy Chairman", titleSw: "Makamu Mwenyekiti", titleEn: "Deputy Chairman", active: true },
+      { id: "katibu", username: "katibu", password: "admin123", name: "Katibu (Secretary)", titleSw: "Katibu", titleEn: "Secretary (Katibu)", active: true },
+      { id: "finance", username: "finance", password: "admin123", name: "Finance Officer", titleSw: "Fedha", titleEn: "Finance", active: true },
+      { id: "education", username: "education", password: "admin123", name: "Education Leader", titleSw: "Elimu", titleEn: "Education", active: true },
+      { id: "health", username: "health", password: "admin123", name: "Health Leader", titleSw: "Afya", titleEn: "Health", active: true },
+      { id: "loan", username: "loan", password: "admin123", name: "Loan Officer", titleSw: "Mikopo", titleEn: "Loans", active: true },
+      { id: "sport", username: "sport", password: "admin123", name: "Sports Leader", titleSw: "Michezo", titleEn: "Sports", active: true },
+      { id: "relationship", username: "relationship", password: "admin123", name: "Relationship Leader", titleSw: "Mahusiano", titleEn: "Relationship", active: true }
+    ];
+
+    const FINANCE_EDITORS = new Set(["admin", "chairman", "mlezi", "finance"]);
+    const LOG_AND_ALL_COMMENT_VIEWERS = new Set(["admin", "chairman", "mlezi"]);
+    const APPROVAL_ROLES = new Set(["chairman", "finance", "katibu"]);
+
+    const SPONSORSHIPS = ["Binafsi", "HELSB", "ZHELB", "Top up"];
+
+    function normalizeSponsorship(val) {
+      const v = String(val || "Binafsi").trim();
+      if (v.toUpperCase() === "HELB") return "HELSB";
+      return v || "Binafsi";
+    }
+    const SEMESTERS = [
+      "Year 1 - Semester 1", "Year 1 - Semester 2",
+      "Year 2 - Semester 1", "Year 2 - Semester 2",
+      "Year 3 - Semester 1", "Year 3 - Semester 2",
+      "Year 4 - Semester 1", "Year 4 - Semester 2"
+    ];
+
+    // =========================================================================
+    // 5. APPLICATION STATE & SAFE LOCAL CACHE
+    // =========================================================================
+    const LS_KEYS = {
+      lang: "zansasua_lang",
+      session: "zansasua_session",
+      rememberAdmin: "zansasua_rem_admin",
+      rememberStudent: "zansasua_rem_student",
+      cache: "zansasua_cloud_cache_v1"
+    };
+
+    function lsGet(key, fallback = null) {
+      try {
+        const v = localStorage.getItem(key);
+        return v ? JSON.parse(v) : fallback;
+      } catch {
+        return fallback;
+      }
+    }
+    function lsSet(key, val) {
+      try {
+        localStorage.setItem(key, JSON.stringify(val));
+      } catch {}
+    }
+    function lsDel(key) {
+      try {
+        localStorage.removeItem(key);
+      } catch {}
+    }
+
+    const state = {
+      lang: lsGet(LS_KEYS.lang, "sw"),
+      cloudStatus: "connecting", // 'connecting' | 'synced' | 'offline'
+      cloudError: "",
+      authTab: "admin", // 'admin' | 'student' | 'register'
+      session: lsGet(LS_KEYS.session, null), // { type: 'admin'|'student', id, username }
+      activeTab: "dashboard",
+      mobileMenuOpen: false,
+
+      // Synced Collections
+      students: [],
+      resultFiles: [],
+      admins: [...DEFAULT_ADMINS],
+      comments: [],
+      announcements: [],
+      logs: [],
+      resets: [],
+      settings: { allowStudentEdit: true, logoDataUrl: "" },
+      visits: { total: 1, adminLogins: 0, studentLogins: 0 },
+
+      // UI Filters
+      search: "",
+      filterYear: "",
+      filterSponsorship: "",
+      filterStatus: "",
+      commentLeaderFilter: "all",
+      logFilterActor: "all",
+      logSearch: "",
+      selectedStudentId: "",
+      resultSearch: "",
+      resultFilterYear: "",
+      resultFilterSemester: "",
+      resultFilterHasData: ""
+    };
+
+    // Load local cache immediately so UI is responsive while Firebase connects
+    const cached = lsGet(LS_KEYS.cache, null);
+    if (cached) {
+      if (Array.isArray(cached.students)) state.students = cached.students;
+      if (Array.isArray(cached.resultFiles)) state.resultFiles = cached.resultFiles;
+      if (Array.isArray(cached.admins) && cached.admins.length) state.admins = cached.admins;
+      if (Array.isArray(cached.comments)) state.comments = cached.comments;
+      if (Array.isArray(cached.announcements)) state.announcements = cached.announcements;
+      if (Array.isArray(cached.logs)) state.logs = cached.logs;
+      if (Array.isArray(cached.resets)) state.resets = cached.resets;
+      if (cached.settings) state.settings = { ...state.settings, ...cached.settings };
+      if (cached.visits) state.visits = { ...state.visits, ...cached.visits };
+    }
+
+    function saveLocalCache() {
+      lsSet(LS_KEYS.cache, {
+        students: state.students,
+        resultFiles: state.resultFiles.slice(0, 40),
+        admins: state.admins,
+        comments: state.comments,
+        announcements: state.announcements,
+        logs: state.logs.slice(0, 200),
+        resets: state.resets,
+        settings: state.settings,
+        visits: state.visits
+      });
+    }
+
+    function t(key) {
+      return (I18N[state.lang] && I18N[state.lang][key]) || I18N.sw[key] || key;
+    }
+
+    function uid(prefix = "id") {
+      return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    }
+
+    function esc(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function fmtMoney(n) {
+      const num = Number(n) || 0;
+      return num.toLocaleString("en-US");
+    }
+
+    function fmtDate(iso) {
+      if (!iso) return "-";
+      try {
+        const d = new Date(iso);
+        return d.toLocaleString(state.lang === "sw" ? "sw-TZ" : "en-GB", {
+          year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit"
+        });
+      } catch {
+        return iso;
+      }
+    }
+
+    function showToast(msg, type = "success") {
+      const el = document.createElement("div");
+      const colors = {
+        success: "bg-emerald-700 text-white border-emerald-800",
+        error: "bg-rose-700 text-white border-rose-800",
+        info: "bg-slate-800 text-white border-slate-900",
+        warn: "bg-amber-600 text-white border-amber-700"
+      };
+      el.className = `${colors[type] || colors.info} border px-4 py-3 rounded-xl shadow-lg text-sm font-medium flex items-center gap-2.5 transition-all`;
+      el.innerHTML = `<span class="flex-1">${esc(msg)}</span>`;
+      const container = document.getElementById("toastContainer");
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = "0";
+        el.style.transform = "translateY(-6px)";
+        setTimeout(() => el.remove(), 250);
+      }, 3600);
+    }
+
+    // =========================================================================
+    // 6. FIREBASE CLOUD LAYER (WITH AUTOMATIC LOCAL FALLBACK)
+    // =========================================================================
+    let db = null;
+    let firebaseReady = false;
+
+    async function initFirebase() {
+      try {
+        if (typeof firebase === "undefined") {
+          throw new Error("Firebase SDK haikupakia (no internet).");
+        }
+        if (!firebase.apps.length) {
+          firebase.initializeApp(firebaseConfig);
+        }
+        db = firebase.firestore();
+        try {
+          db.enablePersistence({ synchronizeTabs: true }).catch(() => {});
+        } catch {}
+
+        // Probe connection & seed defaults if empty
+        const adminsSnap = await db.collection("zansasua_admins").get();
+        firebaseReady = true;
+        state.cloudStatus = "synced";
+        state.cloudError = "";
+
+        if (adminsSnap.empty) {
+          const batch = db.batch();
+          DEFAULT_ADMINS.forEach((a) => {
+            batch.set(db.collection("zansasua_admins").doc(a.id), a);
+          });
+          await batch.commit();
+        }
+
+        // Increment global visit counter once per browser session
+        const visitKey = "zansasua_visit_counted";
+        if (!sessionStorage.getItem(visitKey)) {
+          sessionStorage.setItem(visitKey, "1");
+          db.collection("zansasua_meta").doc("visits").set(
+            { total: firebase.firestore.FieldValue.increment(1) },
+            { merge: true }
+          ).catch(() => {});
+        }
+
+        subscribeCollections();
+        render();
+      } catch (err) {
+        firebaseReady = false;
+        state.cloudStatus = "offline";
+        state.cloudError = err && err.message ? err.message : "Could not connect to Cloud Firestore.";
+        render();
+      }
+    }
+
+    function subscribeCollections() {
+      if (!db) return;
+
+      db.collection("zansasua_students").onSnapshot((snap) => {
+        state.students = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+          .sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
+        state.cloudStatus = "synced";
+        saveLocalCache();
+        render();
+      }, handleSnapErr);
+
+      db.collection("zansasua_result_files").onSnapshot((snap) => {
+        state.resultFiles = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+          .sort((a, b) => (b.uploadedAt || "").localeCompare(a.uploadedAt || ""));
+        saveLocalCache();
+        render();
+      }, handleSnapErr);
+
+      db.collection("zansasua_admins").onSnapshot((snap) => {
+        if (!snap.empty) {
+          state.admins = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          saveLocalCache();
+          render();
+        }
+      }, handleSnapErr);
+
+      db.collection("zansasua_comments").onSnapshot((snap) => {
+        state.comments = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+          .sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
+        saveLocalCache();
+        render();
+      }, handleSnapErr);
+
+      db.collection("zansasua_announcements").onSnapshot((snap) => {
+        state.announcements = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+          .sort((a, b) => {
+            const pinDiff = (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0);
+            if (pinDiff !== 0) return pinDiff;
+            return (b.createdAt || "").localeCompare(a.createdAt || "");
+          });
+        saveLocalCache();
+        render();
+      }, handleSnapErr);
+
+      db.collection("zansasua_logs").onSnapshot((snap) => {
+        state.logs = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+          .sort((a, b) => (b.timestamp || "").localeCompare(a.timestamp || ""));
+        saveLocalCache();
+        render();
+      }, handleSnapErr);
+
+      db.collection("zansasua_resets").onSnapshot((snap) => {
+        state.resets = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+          .sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
+        saveLocalCache();
+        render();
+      }, handleSnapErr);
+
+      db.collection("zansasua_meta").doc("settings").onSnapshot((doc) => {
+        if (doc.exists) {
+          state.settings = { ...state.settings, ...doc.data() };
+          saveLocalCache();
+          updateWatermark();
+          render();
+        }
+      }, handleSnapErr);
+
+      db.collection("zansasua_meta").doc("visits").onSnapshot((doc) => {
+        if (doc.exists) {
+          state.visits = { ...state.visits, ...doc.data() };
+          saveLocalCache();
+          render();
+        }
+      }, handleSnapErr);
+    }
+
+    function handleSnapErr(err) {
+      state.cloudStatus = "offline";
+      state.cloudError = err && err.message ? err.message : "Firestore permission or network error.";
+      render();
+    }
+
+    // Unified write helpers (sync to Firestore if ready + update local state)
+    async function dbSave(collection, id, data) {
+      const listMap = {
+        zansasua_students: "students",
+        zansasua_result_files: "resultFiles",
+        zansasua_admins: "admins",
+        zansasua_comments: "comments",
+        zansasua_announcements: "announcements",
+        zansasua_logs: "logs",
+        zansasua_resets: "resets"
+      };
+      const key = listMap[collection];
+      if (key) {
+        const idx = state[key].findIndex((x) => x.id === id);
+        if (idx >= 0) state[key][idx] = { ...state[key][idx], ...data, id };
+        else state[key].unshift({ ...data, id });
+        saveLocalCache();
+      }
+      if (firebaseReady && db) {
+        try {
+          await db.collection(collection).doc(id).set({ ...data, id }, { merge: true });
+        } catch (err) {
+          showToast(state.lang === "sw" ? "Hitilafu ya Cloud: " + err.message : "Cloud error: " + err.message, "warn");
+        }
+      }
+      render();
+    }
+
+    async function dbDelete(collection, id) {
+      const listMap = {
+        zansasua_students: "students",
+        zansasua_result_files: "resultFiles",
+        zansasua_admins: "admins",
+        zansasua_comments: "comments",
+        zansasua_announcements: "announcements",
+        zansasua_logs: "logs",
+        zansasua_resets: "resets"
+      };
+      const key = listMap[collection];
+      if (key) {
+        state[key] = state[key].filter((x) => x.id !== id);
+        saveLocalCache();
+      }
+      if (firebaseReady && db) {
+        try {
+          await db.collection(collection).doc(id).delete();
+        } catch (err) {
+          showToast("Cloud delete error: " + err.message, "warn");
+        }
+      }
+      render();
+    }
+
+    async function dbSaveMeta(docId, data) {
+      if (docId === "settings") state.settings = { ...state.settings, ...data };
+      if (docId === "visits") state.visits = { ...state.visits, ...data };
+      saveLocalCache();
+      if (firebaseReady && db) {
+        try {
+          await db.collection("zansasua_meta").doc(docId).set(data, { merge: true });
+        } catch {}
+      }
+      updateWatermark();
+      render();
+    }
+
+    async function recordActivity(moduleName, action, details) {
+      const actor = getCurrentAdmin();
+      const entry = {
+        id: uid("log"),
+        actorUsername: actor ? actor.username : (state.session ? state.session.username : "system"),
+        actorRole: actor ? actor.name : "System",
+        module: moduleName,
+        action,
+        details,
+        timestamp: new Date().toISOString()
+      };
+      await dbSave("zansasua_logs", entry.id, entry);
+    }
+
+    // =========================================================================
+    // 7. HELPERS: LOGO, IMAGE COMPRESSION, PERMISSIONS, MODAL
+    // =========================================================================
+    function renderLogoMarkup(sizeClass = "w-11 h-11") {
+      if (state.settings.logoDataUrl) {
+        return `<img src="${state.settings.logoDataUrl}" alt="ZANSASUA Logo" class="${sizeClass} rounded-full object-cover border-2 border-amber-400 shadow-sm bg-white" />`;
+      }
+      return `<div class="${sizeClass} shrink-0">${DEFAULT_LOGO_SVG}</div>`;
+    }
+
+    function updateWatermark() {
+      const el = document.getElementById("watermarkContainer");
+      if (!el) return;
+      if (state.settings.logoDataUrl) {
+        el.innerHTML = `<img src="${state.settings.logoDataUrl}" alt="" />`;
+      } else {
+        el.innerHTML = DEFAULT_LOGO_SVG;
+      }
+    }
+
+    function getCurrentAdmin() {
+      if (!state.session || state.session.type !== "admin") return null;
+      return state.admins.find((a) => a.username === state.session.username) || null;
+    }
+
+    function getCurrentStudent() {
+      if (!state.session || state.session.type !== "student") return null;
+      return state.students.find((s) => s.id === state.session.id || s.username === state.session.username) || null;
+    }
+
+    function canEditFinance() {
+      const a = getCurrentAdmin();
+      return a ? FINANCE_EDITORS.has(a.username) : false;
+    }
+
+    function canViewLogsAndAllComments() {
+      const a = getCurrentAdmin();
+      return a ? LOG_AND_ALL_COMMENT_VIEWERS.has(a.username) : false;
+    }
+
+    function canApproveRegistrations() {
+      const a = getCurrentAdmin();
+      return a ? APPROVAL_ROLES.has(a.username) : false;
+    }
+
+    function compressImageFile(file, maxDim = 320, quality = 0.72) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            let { width, height } = img;
+            if (width > height && width > maxDim) {
+              height = Math.round((height * maxDim) / width);
+              width = maxDim;
+            } else if (height > maxDim) {
+              width = Math.round((width * maxDim) / height);
+              height = maxDim;
+            }
+            const canvas = document.createElement("canvas");
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, width, height);
+            resolve(canvas.toDataURL("image/jpeg", quality));
+          };
+          img.onerror = reject;
+          img.src = e.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function readFileAsDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (e) => resolve(e.target.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function openModal(title, bodyHtml, footerHtml = "") {
+      document.getElementById("modalTitle").textContent = title;
+      document.getElementById("modalBody").innerHTML = bodyHtml;
+      document.getElementById("modalFooter").innerHTML = footerHtml || `<button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-sm font-semibold">${esc(t("cancel"))}</button>`;
+      const ov = document.getElementById("modalOverlay");
+      ov.classList.remove("hidden");
+      ov.classList.add("flex");
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function closeModal() {
+      const ov = document.getElementById("modalOverlay");
+      ov.classList.add("hidden");
+      ov.classList.remove("flex");
+    }
+
+    document.getElementById("modalCloseBtn").addEventListener("click", closeModal);
+    document.getElementById("modalOverlay").addEventListener("click", (e) => {
+      if (e.target.id === "modalOverlay") closeModal();
+    });
+
+    function toggleLang() {
+      state.lang = state.lang === "sw" ? "en" : "sw";
+      lsSet(LS_KEYS.lang, state.lang);
+      render();
+    }
+
+    function cloudBadgeHtml() {
+      if (state.cloudStatus === "synced") {
+        return `
+          <button type="button" onclick="openCloudHelpModal()" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200 hover:bg-emerald-200 transition">
+            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span>${esc(t("cloudSynced"))}</span>
+          </button>`;
+      }
+      if (state.cloudStatus === "connecting") {
+        return `
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-sky-100 text-sky-800 border border-sky-200">
+            <span class="w-2 h-2 rounded-full bg-sky-500 animate-ping"></span>
+            <span>${esc(t("cloudConnecting"))}</span>
+          </span>`;
+      }
+      return `
+        <button type="button" onclick="openCloudHelpModal()" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 border border-amber-300 hover:bg-amber-200 transition">
+          <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+          <span>${esc(t("cloudOffline"))}</span>
+        </button>`;
+    }
+
+    function openCloudHelpModal() {
+      const rulesSnippet = `rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if true;
+    }
+  }
+}`;
+      const statusText = state.cloudStatus === "synced"
+        ? (state.lang === "sw"
+          ? `<div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 mb-4"><strong>Imeunganishwa!</strong> Mfumo huu unatumia mradi wa Firebase <code>zansasua</code>. Data zote kutoka simu tofauti zinahifadhiwa pamoja papo hapo.</div>`
+          : `<div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 mb-4"><strong>Connected!</strong> This app is synced with Firebase project <code>zansasua</code>. Data from all phones updates in real time.</div>`)
+        : `<div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 mb-4"><strong>${state.lang === "sw" ? "Haijaunganisha Cloud bado:" : "Not connected to Cloud yet:"}</strong> ${esc(state.cloudError || "Firestore database needs to be enabled.")}</div>`;
+
+      const steps = state.lang === "sw"
+        ? `<ol class="list-decimal pl-5 space-y-2 text-slate-700">
+            <li>Fungua <strong>Firebase Console</strong> → chagua mradi wako <code>zansasua</code>.</li>
+            <li>Nenda <strong>Build → Firestore Database → Create database</strong> (chagua <em>Start in test mode</em>).</li>
+            <li>Kwenye kichupo cha <strong>Rules</strong> ndani ya Firestore, hakikisha sheria zinaruhusu kusoma na kuandika (au nakili sheria hapa chini) kisha bofya <strong>Publish</strong>.</li>
+            <li>Pakia faili hili (kama <code>index.html</code>) kwenye <strong>Netlify Drop</strong> (<code>app.netlify.com/drop</code>) ili upate kiungo cha kuwatumia wanafunzi na viongozi wote.</li>
+          </ol>`
+        : `<ol class="list-decimal pl-5 space-y-2 text-slate-700">
+            <li>Open <strong>Firebase Console</strong> → select your <code>zansasua</code> project.</li>
+            <li>Go to <strong>Build → Firestore Database → Create database</strong> (choose <em>Start in test mode</em>).</li>
+            <li>Under the Firestore <strong>Rules</strong> tab, ensure read/write rules are published (sample below).</li>
+            <li>Upload this file (renamed to <code>index.html</code>) on <strong>Netlify Drop</strong> (<code>app.netlify.com/drop</code>) to get a live link for all phones.</li>
+          </ol>`;
+
+      openModal(
+        t("cloudHelpBtn"),
+        `${statusText}${steps}<pre class="mt-4 p-3 rounded-xl bg-slate-900 text-emerald-300 text-xs overflow-x-auto">${esc(rulesSnippet)}</pre>`,
+        `<button type="button" onclick="retryCloud()" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold">${state.lang === "sw" ? "Jaribu Kuunganisha Tena" : "Retry Cloud Sync"}</button>
+         <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-sm font-semibold">${esc(t("cancel"))}</button>`
+      );
+    }
+
+    function retryCloud() {
+      closeModal();
+      state.cloudStatus = "connecting";
+      render();
+      initFirebase();
+    }
+
+    // =========================================================================
+    // 8. AUTHENTICATION & SELF-REGISTRATION
+    // =========================================================================
+    function renderAuthScreen() {
+      const remAdmin = lsGet(LS_KEYS.rememberAdmin, { username: "", password: "", remember: false });
+      const remStu = lsGet(LS_KEYS.rememberStudent, { username: "", password: "", remember: false });
+
+      return `
+        <div class="min-h-screen flex flex-col justify-between p-4 sm:p-6">
+          <div class="max-w-5xl w-full mx-auto flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              ${renderLogoMarkup("w-11 h-11")}
+              <div>
+                <h1 class="font-extrabold text-slate-900 text-lg leading-tight">${esc(t("appTitle"))}</h1>
+                <p class="text-xs text-slate-600">${esc(t("appSubtitle"))}</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              ${cloudBadgeHtml()}
+              <button type="button" onclick="toggleLang()" class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 shadow-sm text-xs font-bold text-slate-700 hover:bg-slate-50">
+                ${state.lang === "sw" ? "SW | EN" : "EN | SW"}
+              </button>
+            </div>
+          </div>
+
+          <div class="max-w-md w-full mx-auto my-8">
+            <div class="bg-white/95 backdrop-blur rounded-3xl shadow-xl border border-slate-200 overflow-hidden">
+              <div class="bg-gradient-to-r from-emerald-800 via-teal-700 to-sky-700 p-6 text-white text-center">
+                <div class="mx-auto w-16 h-16 mb-3">${renderLogoMarkup("w-16 h-16")}</div>
+                <h2 class="text-xl font-extrabold tracking-tight">${esc(t("appTitle"))}</h2>
+                <p class="text-xs text-emerald-100 mt-1">${esc(t("appSubtitle"))}</p>
+              </div>
+
+              <!-- Auth Tabs -->
+              <div class="grid grid-cols-3 border-b border-slate-200 bg-slate-50 p-1.5 gap-1">
+                ${[
+                  { id: "admin", label: t("loginAdmin") },
+                  { id: "student", label: t("loginStudent") },
+                  { id: "register", label: t("registerStudent") }
+                ].map((tab) => `
+                  <button type="button" onclick="setAuthTab('${tab.id}')"
+                    class="py-2 px-2 rounded-xl text-xs sm:text-sm font-semibold transition ${state.authTab === tab.id ? "bg-white text-emerald-800 shadow-sm border border-slate-200" : "text-slate-600 hover:text-slate-900"}">
+                    ${esc(tab.label)}
+                  </button>
+                `).join("")}
+              </div>
+
+              <div class="p-6">
+                ${state.authTab === "admin" ? `
+                  <form id="adminLoginForm" class="space-y-4">
+                    <div>
+                      <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("username"))}</label>
+                      <input name="username" required value="${esc(remAdmin.username)}" placeholder="admin / chairman / finance..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-600 focus:border-emerald-600 outline-none" />
+                    </div>
+                    <div>
+                      <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("password"))}</label>
+                      <input name="password" type="password" required value="${esc(remAdmin.password)}" placeholder="••••••••" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-600 focus:border-emerald-600 outline-none" />
+                    </div>
+                    <label class="flex items-center gap-2 text-xs text-slate-600 cursor-pointer select-none">
+                      <input name="remember" type="checkbox" ${remAdmin.remember ? "checked" : ""} class="rounded border-slate-300 text-emerald-700 focus:ring-emerald-600" />
+                      <span>${esc(t("rememberMe"))}</span>
+                    </label>
+                    <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-sm shadow-sm transition">
+                      ${esc(t("signIn"))}
+                    </button>
+                  </form>
+                ` : state.authTab === "student" ? `
+                  <form id="studentLoginForm" class="space-y-4">
+                    <div>
+                      <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("username"))} / ${esc(t("regNo"))}</label>
+                      <input name="username" required value="${esc(remStu.username)}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-600 outline-none" />
+                    </div>
+                    <div>
+                      <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("password"))}</label>
+                      <input name="password" type="password" required value="${esc(remStu.password)}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-600 outline-none" />
+                    </div>
+                    <div class="flex items-center justify-between text-xs">
+                      <label class="flex items-center gap-2 text-slate-600 cursor-pointer select-none">
+                        <input name="remember" type="checkbox" ${remStu.remember ? "checked" : ""} class="rounded border-slate-300 text-emerald-700" />
+                        <span>${esc(t("rememberMe"))}</span>
+                      </label>
+                      <button type="button" onclick="openForgotPasswordModal()" class="text-emerald-700 hover:underline font-semibold">
+                        ${esc(t("forgotPassword"))}
+                      </button>
+                    </div>
+                    <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-sm shadow-sm transition">
+                      ${esc(t("signIn"))}
+                    </button>
+                  </form>
+                ` : renderStudentSelfRegForm()}
+              </div>
+            </div>
+
+            <!-- System Visits Footer Card -->
+            <div class="mt-4 bg-white/90 rounded-2xl border border-slate-200 px-4 py-3 flex items-center justify-between text-xs text-slate-600 shadow-sm">
+              <div class="flex items-center gap-2 font-semibold text-slate-700">
+                <i data-lucide="activity" class="w-4 h-4 text-emerald-700"></i>
+                <span>${esc(t("systemVisits"))}: <strong class="text-slate-900">${fmtMoney(state.visits.total)}</strong></span>
+              </div>
+              <div class="flex items-center gap-3">
+                <span>${esc(t("adminLogins"))}: <strong>${fmtMoney(state.visits.adminLogins)}</strong></span>
+                <span>${esc(t("studentLogins"))}: <strong>${fmtMoney(state.visits.studentLogins)}</strong></span>
+              </div>
+            </div>
+          </div>
+
+          <footer class="text-center text-xs text-slate-500 pb-2">
+            &copy; ${new Date().getFullYear()} ZANSASUA &middot; Firebase Cloud Edition v2.0
+          </footer>
+        </div>
+      `;
+    }
+
+    function renderStudentSelfRegForm() {
+      const currentYear = new Date().getFullYear();
+      const years = [];
+      for (let y = currentYear + 1; y >= 2018; y--) years.push(y);
+      return `
+        <form id="studentRegForm" class="space-y-3 text-sm">
+          <div class="p-2.5 rounded-xl bg-sky-50 border border-sky-200 text-xs text-sky-900">
+            ${state.lang === "sw"
+              ? "Baada ya kujisajili, akaunti yako itasubiri idhini ya Chairman, Finance, au Katibu kabla ya kuingia."
+              : "After registering, your account requires approval by Chairman, Finance, or Secretary before signing in."}
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("fullName"))} *</label>
+            <input name="name" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("regNo"))} *</label>
+              <input name="regNo" required placeholder="BSc/..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("gender"))} *</label>
+              <select name="gender" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+                <option value="Male">${esc(t("male"))}</option>
+                <option value="Female">${esc(t("female"))}</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("origin"))} *</label>
+              <input name="origin" required placeholder="Mjini Magharibi / Pemba..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("course"))} *</label>
+              <input name="course" required placeholder="BSc. Agronomy..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("year"))} *</label>
+              <select name="year" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+                ${years.map((y) => `<option value="${y}" ${y === currentYear ? "selected" : ""}>${y}</option>`).join("")}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("sponsorship"))} *</label>
+              <select name="sponsorship" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+                ${SPONSORSHIPS.map((s) => `<option value="${s}">${s}</option>`).join("")}
+              </select>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("email"))} *</label>
+              <input name="email" type="email" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("phone"))} *</label>
+              <input name="phone" required placeholder="07..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("kinPhone"))} *</label>
+            <input name="kinPhone" required placeholder="07..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("username"))} *</label>
+              <input name="username" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("password"))} *</label>
+              <input name="password" type="password" required minlength="4" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("passportPhoto"))}</label>
+            <input name="photo" type="file" accept="image/*" class="w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-emerald-50 file:text-emerald-700 file:font-semibold" />
+          </div>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-sm shadow-sm">
+            ${esc(t("registerStudent"))}
+          </button>
+        </form>
+      `;
+    }
+
+    function setAuthTab(tab) {
+      state.authTab = tab;
+      render();
+    }
+
+    function openForgotPasswordModal() {
+      openModal(
+        t("forgotPassword"),
+        `<form id="forgotForm" class="space-y-3">
+          <p class="text-xs text-slate-600">${state.lang === "sw"
+            ? "Ingiza Namba yako ya Usajili au Username. Kiongozi yeyote ataona ombi lako na kukupatia password mpya."
+            : "Enter your Registration Number or Username. Any leader can review your request and reset your password."}</p>
+          <input name="identifier" required placeholder="${esc(t("regNo"))} / ${esc(t("username"))}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-sm">${state.lang === "sw" ? "Tuma Ombi" : "Submit Request"}</button>
+        </form>`,
+        `<button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-200 text-slate-800 text-sm font-semibold">${esc(t("cancel"))}</button>`
+      );
+      document.getElementById("forgotForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const ident = e.target.identifier.value.trim().toLowerCase();
+        const stu = state.students.find((s) =>
+          (s.regNo || "").toLowerCase() === ident || (s.username || "").toLowerCase() === ident
+        );
+        if (!stu) {
+          showToast(state.lang === "sw" ? "Mwanafunzi hakupatikana." : "Student not found.", "error");
+          return;
+        }
+        const req = {
+          id: uid("rst"),
+          studentId: stu.id,
+          studentName: stu.name,
+          regNo: stu.regNo,
+          username: stu.username,
+          status: "pending",
+          createdAt: new Date().toISOString()
+        };
+        await dbSave("zansasua_resets", req.id, req);
+        closeModal();
+        showToast(state.lang === "sw" ? "Ombi lako limetumwa kwa viongozi!" : "Reset request sent to leaders!", "success");
+      });
+    }
+
+    function logout() {
+      state.session = null;
+      lsDel(LS_KEYS.session);
+      state.activeTab = "dashboard";
+      render();
+    }
+
+    // =========================================================================
+    // 9. ADMIN PORTAL RENDERING
+    // =========================================================================
+    function renderAdminPortal() {
+      const admin = getCurrentAdmin();
+      if (!admin) { logout(); return ""; }
+
+      const navItems = [
+        { id: "dashboard", label: t("dashboard"), icon: "layout-dashboard" },
+        { id: "students", label: t("students"), icon: "users" },
+        { id: "results", label: t("results"), icon: "graduation-cap" },
+        { id: "payments", label: t("payments"), icon: "wallet" },
+        { id: "comments", label: t("comments"), icon: "message-square" },
+        { id: "announcements", label: t("announcements"), icon: "megaphone" }
+      ];
+      if (canViewLogsAndAllComments()) {
+        navItems.push({ id: "activityLog", label: t("activityLog"), icon: "shield-check" });
+      }
+      navItems.push({ id: "controls", label: t("controls"), icon: "settings" });
+
+      if (!navItems.some((n) => n.id === state.activeTab)) state.activeTab = "dashboard";
+
+      const pendingCount = state.students.filter((s) => s.status === "pending").length;
+      const pendingResets = state.resets.filter((r) => r.status === "pending").length;
+
+      return `
+        <header class="bg-white/95 backdrop-blur border-b border-slate-200 sticky top-0 z-30 no-print">
+          <div class="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              ${renderLogoMarkup("w-10 h-10")}
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="font-extrabold text-slate-900 truncate">${esc(t("appTitle"))}</span>
+                  <span class="hidden sm:inline-block px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-[11px] font-bold">${esc(state.lang === "sw" ? admin.titleSw : admin.titleEn)}</span>
+                </div>
+                <p class="text-[11px] text-slate-500 truncate">${esc(admin.name)} (@${esc(admin.username)})</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              ${cloudBadgeHtml()}
+              <button type="button" onclick="toggleLang()" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700">
+                ${state.lang === "sw" ? "SW | EN" : "EN | SW"}
+              </button>
+              <button type="button" onclick="logout()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold">
+                <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+                <span class="hidden sm:inline">${esc(t("logout"))}</span>
+              </button>
+            </div>
+          </div>
+          <!-- Horizontal Nav Tabs -->
+          <div class="max-w-7xl mx-auto px-4 border-t border-slate-100 overflow-x-auto tab-scroll">
+            <nav class="flex items-center gap-1 py-2 min-w-max">
+              ${navItems.map((item) => {
+                const badge = item.id === "students" && (pendingCount + pendingResets) > 0
+                  ? `<span class="ml-1 px-1.5 py-0.5 text-[10px] rounded-full bg-amber-500 text-white font-bold">${pendingCount + pendingResets}</span>`
+                  : (item.id === "announcements" && state.announcements.length > 0
+                    ? `<span class="ml-1 px-1.5 py-0.5 text-[10px] rounded-full bg-sky-500 text-white font-bold">${state.announcements.length}</span>`
+                    : "");
+                return `
+                  <button type="button" onclick="setActiveTab('${item.id}')"
+                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition ${state.activeTab === item.id ? "bg-emerald-700 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"}">
+                    <i data-lucide="${item.icon}" class="w-4 h-4"></i>
+                    <span>${esc(item.label)}</span>${badge}
+                  </button>
+                `;
+              }).join("")}
+            </nav>
+          </div>
+        </header>
+
+        <main class="max-w-7xl w-full mx-auto px-4 py-6 flex-1">
+          ${state.activeTab === "dashboard" ? renderAdminDashboard() : ""}
+          ${state.activeTab === "students" ? renderAdminStudents() : ""}
+          ${state.activeTab === "results" ? renderAdminResults() : ""}
+          ${state.activeTab === "payments" ? renderAdminPayments() : ""}
+          ${state.activeTab === "comments" ? renderAdminComments() : ""}
+          ${state.activeTab === "announcements" ? renderAnnouncementsBoard(true) : ""}
+          ${state.activeTab === "activityLog" ? renderAdminLogs() : ""}
+          ${state.activeTab === "controls" ? renderAdminControls() : ""}
+        </main>
+      `;
+    }
+
+    function setActiveTab(tab) {
+      state.activeTab = tab;
+      render();
+    }
+
+    function renderAdminDashboard() {
+      const total = state.students.length;
+      const pending = state.students.filter((s) => s.status === "pending").length;
+      let totalFee = 0, totalPaid = 0;
+      state.students.forEach((s) => {
+        (s.payments || []).forEach((p) => {
+          totalFee += Number(p.fee) || 0;
+          totalPaid += Number(p.paid) || 0;
+        });
+      });
+      const balance = Math.max(0, totalFee - totalPaid);
+
+      const sponsorCounts = SPONSORSHIPS.map((sp) => ({
+        label: sp,
+        count: state.students.filter((s) => normalizeSponsorship(s.sponsorship) === sp).length
+      }));
+
+      return `
+        <div class="space-y-6">
+          <div class="p-4 rounded-2xl bg-gradient-to-r from-emerald-800 to-teal-700 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-md">
+            <div>
+              <h2 class="font-bold text-base">${esc(t("syncBannerTitle"))}</h2>
+              <p class="text-xs text-emerald-100 mt-0.5">${esc(t("syncBannerDesc"))}</p>
+            </div>
+            <button type="button" onclick="openStudentFormModal()" class="shrink-0 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-white text-emerald-800 font-bold text-xs hover:bg-emerald-50 shadow-sm">
+              <i data-lucide="user-plus" class="w-4 h-4"></i>
+              <span>${esc(t("addStudent"))}</span>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+              <p class="text-xs font-semibold text-slate-500">${esc(t("totalStudents"))}</p>
+              <p class="text-3xl font-extrabold text-slate-900 mt-1">${fmtMoney(total)}</p>
+              <p class="text-xs text-amber-600 font-semibold mt-1">${esc(t("pendingApproval"))}: ${pending}</p>
+            </div>
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+              <p class="text-xs font-semibold text-slate-500">${esc(t("totalCollected"))}</p>
+              <p class="text-2xl font-extrabold text-emerald-700 mt-1">TZS ${fmtMoney(totalPaid)}</p>
+              <p class="text-xs text-slate-500 mt-1">${esc(t("contributionFee"))}</p>
+            </div>
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+              <p class="text-xs font-semibold text-slate-500">${esc(t("outstandingBalance"))}</p>
+              <p class="text-2xl font-extrabold text-rose-600 mt-1">TZS ${fmtMoney(balance)}</p>
+              <p class="text-xs text-slate-500 mt-1">${state.lang === "sw" ? "Jumla ya Makadirio:" : "Total Billed:"} TZS ${fmtMoney(totalFee)}</p>
+            </div>
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+              <p class="text-xs font-semibold text-slate-500">${esc(t("systemVisits"))}</p>
+              <p class="text-3xl font-extrabold text-sky-700 mt-1">${fmtMoney(state.visits.total)}</p>
+              <p class="text-xs text-slate-500 mt-1">${esc(t("adminLogins"))}: ${fmtMoney(state.visits.adminLogins)} &middot; ${esc(t("studentLogins"))}: ${fmtMoney(state.visits.studentLogins)}</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+              <h3 class="font-bold text-slate-900 text-sm mb-3">${esc(t("sponsorship"))}</h3>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                ${sponsorCounts.map((sp) => `
+                  <div class="p-3 rounded-xl bg-slate-50 border border-slate-100 text-center">
+                    <p class="text-xs font-semibold text-slate-500">${esc(sp.label)}</p>
+                    <p class="text-2xl font-extrabold text-slate-900 mt-1">${sp.count}</p>
+                  </div>
+                `).join("")}
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <h3 class="font-bold text-slate-900 text-sm flex items-center gap-1.5">
+                  <i data-lucide="megaphone" class="w-4 h-4 text-emerald-700"></i>
+                  <span>${esc(t("latestAnnouncements"))}</span>
+                </h3>
+                <button type="button" onclick="setActiveTab('announcements')" class="text-xs font-semibold text-emerald-700 hover:underline">${esc(t("viewAllAnnouncements"))}</button>
+              </div>
+              ${renderLatestAnnouncementsPreview(3)}
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 gap-4">
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+              <h3 class="font-bold text-slate-900 text-sm mb-3">${state.lang === "sw" ? "Wanafunzi Waliojisajili Hivi Karibuni" : "Recent Registrations"}</h3>
+              ${state.students.length === 0
+                ? `<p class="text-xs text-slate-500">${esc(t("noData"))}</p>`
+                : `<div class="divide-y divide-slate-100">
+                    ${state.students.slice(0, 5).map((s) => `
+                      <div class="py-2.5 flex items-center justify-between gap-2 text-xs">
+                        <div class="min-w-0">
+                          <p class="font-bold text-slate-800 truncate">${esc(s.name)}</p>
+                          <p class="text-slate-500 truncate">${esc(s.regNo)} &middot; ${esc(s.course)}</p>
+                        </div>
+                        <span class="px-2 py-0.5 rounded-full font-semibold ${s.status === "approved" ? "bg-emerald-100 text-emerald-800" : s.status === "rejected" ? "bg-rose-100 text-rose-800" : "bg-amber-100 text-amber-800"}">
+                          ${esc(t(s.status || "approved"))}
+                        </span>
+                      </div>
+                    `).join("")}
+                  </div>`
+              }
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 10. ADMIN: STUDENTS TAB (APPROVALS, RESETS, FILTERS, CRUD, CSV)
+    // =========================================================================
+    function renderAdminStudents() {
+      const pendingStudents = state.students.filter((s) => s.status === "pending");
+      const pendingResets = state.resets.filter((r) => r.status === "pending");
+      const years = [...new Set(state.students.map((s) => String(s.year || "")).filter(Boolean))].sort().reverse();
+
+      const filtered = state.students.filter((s) => {
+        const q = state.search.trim().toLowerCase();
+        const matchQ = !q || [s.name, s.regNo, s.course, s.email, s.origin, s.phone, s.username]
+          .some((f) => String(f || "").toLowerCase().includes(q));
+        const matchY = !state.filterYear || String(s.year) === state.filterYear;
+        const matchSp = !state.filterSponsorship || normalizeSponsorship(s.sponsorship) === state.filterSponsorship;
+        const matchSt = !state.filterStatus || (s.status || "approved") === state.filterStatus;
+        return matchQ && matchY && matchSp && matchSt;
+      });
+
+      return `
+        <div class="space-y-5">
+          <!-- Pending Registration Approvals -->
+          ${pendingStudents.length > 0 ? `
+            <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <h3 class="font-bold text-amber-900 text-sm flex items-center gap-2">
+                  <i data-lucide="user-check" class="w-4 h-4"></i>
+                  <span>${esc(t("pendingApproval"))} (${pendingStudents.length})</span>
+                </h3>
+                ${!canApproveRegistrations() ? `<span class="text-xs text-amber-800 font-medium">${esc(t("approvalOnlyNote"))}</span>` : ""}
+              </div>
+              <div class="space-y-2">
+                ${pendingStudents.map((s) => `
+                  <div class="bg-white rounded-xl p-3 border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="text-xs">
+                      <p class="font-bold text-slate-900 text-sm">${esc(s.name)} <span class="font-normal text-slate-500">(${esc(s.regNo)})</span></p>
+                      <p class="text-slate-600">${esc(s.course)} &middot; ${esc(s.year)} &middot; ${esc(normalizeSponsorship(s.sponsorship))} &middot; ${esc(s.phone)}</p>
+                    </div>
+                    ${canApproveRegistrations() ? `
+                      <div class="flex items-center gap-2">
+                        <button type="button" onclick="handleApproval('${s.id}', 'approved')" class="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold">${esc(t("approve"))}</button>
+                        <button type="button" onclick="handleApproval('${s.id}', 'rejected')" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold">${esc(t("reject"))}</button>
+                      </div>
+                    ` : `<span class="text-xs font-semibold text-amber-700">${esc(t("pending"))}</span>`}
+                  </div>
+                `).join("")}
+              </div>
+            </div>
+          ` : ""}
+
+          <!-- Pending Password Reset Requests -->
+          ${pendingResets.length > 0 ? `
+            <div class="bg-sky-50 border border-sky-200 rounded-2xl p-4">
+              <h3 class="font-bold text-sky-900 text-sm flex items-center gap-2 mb-3">
+                <i data-lucide="key-round" class="w-4 h-4"></i>
+                <span>${esc(t("resetRequests"))} (${pendingResets.length})</span>
+              </h3>
+              <div class="space-y-2">
+                ${pendingResets.map((r) => `
+                  <div class="bg-white rounded-xl p-3 border border-sky-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div>
+                      <p class="font-bold text-slate-900">${esc(r.studentName)} (${esc(r.regNo)})</p>
+                      <p class="text-slate-500">@${esc(r.username)} &middot; ${fmtDate(r.createdAt)}</p>
+                    </div>
+                    <button type="button" onclick="openResetPasswordModal('${r.studentId}', '${r.id}')" class="px-3 py-1.5 rounded-lg bg-sky-700 hover:bg-sky-800 text-white font-bold">
+                      ${esc(t("resetPassword"))}
+                    </button>
+                  </div>
+                `).join("")}
+              </div>
+            </div>
+          ` : ""}
+
+          <!-- Controls & Filters -->
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="font-bold text-slate-900 text-base">${esc(t("students"))} (${filtered.length})</h2>
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" onclick="exportStudentsCsv()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold">
+                  <i data-lucide="download" class="w-3.5 h-3.5"></i><span>${esc(t("exportCsv"))}</span>
+                </button>
+                <button type="button" onclick="openStudentFormModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-sm">
+                  <i data-lucide="user-plus" class="w-3.5 h-3.5"></i><span>${esc(t("addStudent"))}</span>
+                </button>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+              <input type="text" value="${esc(state.search)}" oninput="state.search=this.value;render();" placeholder="${esc(t("searchPlaceholder"))}" class="px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+              <select onchange="state.filterYear=this.value;render();" class="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white">
+                <option value="">${esc(t("allYears"))}</option>
+                ${years.map((y) => `<option value="${y}" ${state.filterYear === y ? "selected" : ""}>${y}</option>`).join("")}
+              </select>
+              <select onchange="state.filterSponsorship=this.value;render();" class="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white">
+                <option value="">${esc(t("allSponsorships"))}</option>
+                ${SPONSORSHIPS.map((sp) => `<option value="${sp}" ${state.filterSponsorship === sp ? "selected" : ""}>${sp}</option>`).join("")}
+              </select>
+              <select onchange="state.filterStatus=this.value;render();" class="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white">
+                <option value="">${esc(t("allStatuses"))}</option>
+                <option value="approved" ${state.filterStatus === "approved" ? "selected" : ""}>${esc(t("approved"))}</option>
+                <option value="pending" ${state.filterStatus === "pending" ? "selected" : ""}>${esc(t("pending"))}</option>
+                <option value="rejected" ${state.filterStatus === "rejected" ? "selected" : ""}>${esc(t("rejected"))}</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Students Table -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                  <tr>
+                    <th class="px-4 py-3 font-bold">${esc(t("fullName"))}</th>
+                    <th class="px-4 py-3 font-bold">${esc(t("regNo"))}</th>
+                    <th class="px-4 py-3 font-bold">${esc(t("course"))} / ${esc(t("year"))}</th>
+                    <th class="px-4 py-3 font-bold">${esc(t("sponsorship"))}</th>
+                    <th class="px-4 py-3 font-bold">${esc(t("phone"))} / ${esc(t("email"))}</th>
+                    <th class="px-4 py-3 font-bold">Status</th>
+                    <th class="px-4 py-3 font-bold text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${filtered.length === 0
+                    ? `<tr><td colspan="7" class="px-4 py-8 text-center text-slate-500">${esc(t("noData"))}</td></tr>`
+                    : filtered.map((s) => `
+                      <tr class="hover:bg-slate-50/80">
+                        <td class="px-4 py-3">
+                          <div class="flex items-center gap-2.5">
+                            ${s.photo
+                              ? `<img src="${s.photo}" class="w-9 h-9 rounded-full object-cover border border-slate-200 shrink-0" />`
+                              : `<div class="w-9 h-9 rounded-full bg-emerald-100 text-emerald-800 font-bold flex items-center justify-center shrink-0">${esc((s.name || "S").charAt(0).toUpperCase())}</div>`}
+                            <div>
+                              <p class="font-bold text-slate-900">${esc(s.name)}</p>
+                              <p class="text-[11px] text-slate-500">${esc(s.origin || "-")} &middot; ${esc(s.gender || "-")}</p>
+                            </div>
+                          </div>
+                        </td>
+                        <td class="px-4 py-3 font-mono font-semibold text-slate-700">${esc(s.regNo)}</td>
+                        <td class="px-4 py-3">
+                          <p class="font-semibold text-slate-800">${esc(s.course)}</p>
+                          <p class="text-[11px] text-slate-500">${esc(s.year || "-")}</p>
+                        </td>
+                        <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-semibold">${esc(normalizeSponsorship(s.sponsorship))}</span></td>
+                        <td class="px-4 py-3">
+                          <p class="text-slate-800">${esc(s.phone)}</p>
+                          <p class="text-[11px] text-slate-500">${esc(s.email || "-")}</p>
+                        </td>
+                        <td class="px-4 py-3">
+                          <span class="px-2 py-0.5 rounded-full font-semibold ${s.status === "approved" ? "bg-emerald-100 text-emerald-800" : s.status === "rejected" ? "bg-rose-100 text-rose-800" : "bg-amber-100 text-amber-800"}">
+                            ${esc(t(s.status || "approved"))}
+                          </span>
+                        </td>
+                        <td class="px-4 py-3">
+                          <div class="flex items-center justify-end gap-1">
+                            <button type="button" onclick="openStudentCardModal('${s.id}')" title="${esc(t("printCard"))}" class="p-1.5 rounded-lg hover:bg-slate-200 text-slate-700"><i data-lucide="id-card" class="w-4 h-4"></i></button>
+                            <button type="button" onclick="openStudentFormModal('${s.id}')" title="${esc(t("edit"))}" class="p-1.5 rounded-lg hover:bg-sky-100 text-sky-700"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+                            <button type="button" onclick="openResetPasswordModal('${s.id}')" title="${esc(t("resetPassword"))}" class="p-1.5 rounded-lg hover:bg-amber-100 text-amber-700"><i data-lucide="key-round" class="w-4 h-4"></i></button>
+                            <button type="button" onclick="confirmDeleteStudent('${s.id}')" title="${esc(t("delete"))}" class="p-1.5 rounded-lg hover:bg-rose-100 text-rose-700"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                          </div>
+                        </td>
+                      </tr>
+                    `).join("")}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    async function handleApproval(studentId, newStatus) {
+      if (!canApproveRegistrations()) {
+        showToast(t("approvalOnlyNote"), "error");
+        return;
+      }
+      const stu = state.students.find((s) => s.id === studentId);
+      if (!stu) return;
+      await dbSave("zansasua_students", stu.id, { ...stu, status: newStatus, updatedAt: new Date().toISOString() });
+      await recordActivity("Approval", newStatus === "approved" ? "Approved Student" : "Rejected Student", `${stu.name} (${stu.regNo})`);
+      showToast(state.lang === "sw" ? `Hali ya ${stu.name} imesasishwa.` : `${stu.name} status updated.`, "success");
+    }
+
+    function openStudentFormModal(studentId = null) {
+      const stu = studentId ? state.students.find((s) => s.id === studentId) : null;
+      const currentYear = new Date().getFullYear();
+      const years = [];
+      for (let y = currentYear + 1; y >= 2018; y--) years.push(y);
+
+      openModal(
+        stu ? `${t("edit")}: ${stu.name}` : t("addStudent"),
+        `<form id="adminStudentForm" class="space-y-3 text-sm">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("fullName"))} *</label>
+            <input name="name" required value="${esc(stu?.name || "")}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("regNo"))} *</label>
+              <input name="regNo" required value="${esc(stu?.regNo || "")}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("gender"))}</label>
+              <select name="gender" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+                <option value="Male" ${stu?.gender === "Male" ? "selected" : ""}>${esc(t("male"))}</option>
+                <option value="Female" ${stu?.gender === "Female" ? "selected" : ""}>${esc(t("female"))}</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("origin"))}</label>
+              <input name="origin" value="${esc(stu?.origin || "")}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("course"))} *</label>
+              <input name="course" required value="${esc(stu?.course || "")}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("year"))}</label>
+              <select name="year" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+                ${years.map((y) => `<option value="${y}" ${String(stu?.year || currentYear) === String(y) ? "selected" : ""}>${y}</option>`).join("")}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("sponsorship"))}</label>
+              <select name="sponsorship" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+                ${SPONSORSHIPS.map((sp) => `<option value="${sp}" ${normalizeSponsorship(stu?.sponsorship) === sp ? "selected" : ""}>${sp}</option>`).join("")}
+              </select>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("email"))}</label>
+              <input name="email" type="email" value="${esc(stu?.email || "")}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("phone"))}</label>
+              <input name="phone" value="${esc(stu?.phone || "")}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("kinPhone"))}</label>
+            <input name="kinPhone" value="${esc(stu?.kinPhone || "")}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("username"))} *</label>
+              <input name="username" required value="${esc(stu?.username || "")}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("password"))} *</label>
+              <input name="password" required value="${esc(stu?.password || "1234")}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("passportPhoto"))}</label>
+            <input name="photo" type="file" accept="image/*" class="w-full text-xs" />
+          </div>
+        </form>`,
+        `<button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-200 text-slate-800 text-sm font-semibold">${esc(t("cancel"))}</button>
+         <button type="submit" form="adminStudentForm" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold">${esc(t("save"))}</button>`
+      );
+
+      document.getElementById("adminStudentForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        let photo = stu?.photo || "";
+        const file = fd.get("photo");
+        if (file && file.size > 0) {
+          try { photo = await compressImageFile(file, 280, 0.72); } catch {}
+        }
+        const record = {
+          id: stu ? stu.id : uid("stu"),
+          name: fd.get("name").trim(),
+          regNo: fd.get("regNo").trim(),
+          gender: fd.get("gender"),
+          origin: fd.get("origin").trim(),
+          course: fd.get("course").trim(),
+          year: fd.get("year"),
+          sponsorship: normalizeSponsorship(fd.get("sponsorship")),
+          email: fd.get("email").trim(),
+          phone: fd.get("phone").trim(),
+          kinPhone: fd.get("kinPhone").trim(),
+          username: fd.get("username").trim(),
+          password: fd.get("password").trim(),
+          photo,
+          status: stu ? (stu.status || "approved") : "approved",
+          results: stu?.results || [],
+          payments: stu?.payments || [],
+          createdAt: stu?.createdAt || new Date().toISOString(),
+          updatedAt: new Date().toISOString()
+        };
+        await dbSave("zansasua_students", record.id, record);
+        await recordActivity("Students", stu ? "Updated Student" : "Registered Student", `${record.name} (${record.regNo})`);
+        closeModal();
+        showToast(state.lang === "sw" ? "Taarifa za mwanafunzi zimehifadhiwa!" : "Student saved!", "success");
+      });
+    }
+
+    function openResetPasswordModal(studentId, resetReqId = "") {
+      const stu = state.students.find((s) => s.id === studentId);
+      if (!stu) return;
+      const quickPass = "ZAN-" + Math.floor(1000 + Math.random() * 9000);
+      openModal(
+        `${t("resetPassword")}: ${stu.name}`,
+        `<form id="resetPassForm" class="space-y-3">
+          <p class="text-xs text-slate-600">${esc(stu.regNo)} (@${esc(stu.username)})</p>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">${state.lang === "sw" ? "Password Mpya" : "New Password"}</label>
+            <input name="newPass" required value="${quickPass}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-mono text-sm" />
+          </div>
+        </form>`,
+        `<button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-200 text-slate-800 text-sm font-semibold">${esc(t("cancel"))}</button>
+         <button type="submit" form="resetPassForm" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold">${esc(t("save"))}</button>`
+      );
+      document.getElementById("resetPassForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const newPass = e.target.newPass.value.trim();
+        await dbSave("zansasua_students", stu.id, { ...stu, password: newPass, updatedAt: new Date().toISOString() });
+        if (resetReqId) {
+          await dbSave("zansasua_resets", resetReqId, { status: "resolved", resolvedAt: new Date().toISOString() });
+        }
+        await recordActivity("Security", "Reset Student Password", `${stu.name} (${stu.regNo})`);
+        closeModal();
+        showToast(state.lang === "sw" ? `Password mpya ya ${stu.name}: ${newPass}` : `New password for ${stu.name}: ${newPass}`, "success");
+      });
+    }
+
+    function confirmDeleteStudent(studentId) {
+      const stu = state.students.find((s) => s.id === studentId);
+      if (!stu) return;
+      openModal(
+        t("delete"),
+        `<p>${state.lang === "sw" ? `Una uhakika unataka kumfuta <strong>${esc(stu.name)}</strong> (${esc(stu.regNo)})?` : `Are you sure you want to delete <strong>${esc(stu.name)}</strong> (${esc(stu.regNo)})?`}</p>`,
+        `<button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-200 text-slate-800 text-sm font-semibold">${esc(t("cancel"))}</button>
+         <button type="button" onclick="deleteStudentNow('${stu.id}')" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold">${esc(t("delete"))}</button>`
+      );
+    }
+
+    async function deleteStudentNow(studentId) {
+      const stu = state.students.find((s) => s.id === studentId);
+      await dbDelete("zansasua_students", studentId);
+      if (stu) await recordActivity("Students", "Deleted Student", `${stu.name} (${stu.regNo})`);
+      closeModal();
+      showToast(state.lang === "sw" ? "Mwanafunzi amefutwa." : "Student deleted.", "info");
+    }
+
+    function openStudentCardModal(studentId) {
+      const s = state.students.find((x) => x.id === studentId);
+      if (!s) return;
+      const totalFee = (s.payments || []).reduce((acc, p) => acc + (Number(p.fee) || 0), 0);
+      const totalPaid = (s.payments || []).reduce((acc, p) => acc + (Number(p.paid) || 0), 0);
+      openModal(
+        t("printCard"),
+        `<div class="print-card border border-slate-200 rounded-2xl p-5 bg-white space-y-4">
+          <div class="flex items-center gap-3 border-b border-slate-200 pb-3">
+            ${renderLogoMarkup("w-12 h-12")}
+            <div>
+              <h4 class="font-extrabold text-emerald-900 text-base">ZANSASUA</h4>
+              <p class="text-xs text-slate-500">${esc(t("appSubtitle"))}</p>
+            </div>
+          </div>
+          <div class="flex items-start gap-4">
+            ${s.photo ? `<img src="${s.photo}" class="w-20 h-20 rounded-xl object-cover border border-slate-300" />` : `<div class="w-20 h-20 rounded-xl bg-emerald-100 text-emerald-800 font-bold text-2xl flex items-center justify-center">${esc((s.name || "S").charAt(0))}</div>`}
+            <div class="text-xs space-y-1">
+              <p class="text-base font-bold text-slate-900">${esc(s.name)}</p>
+              <p><strong>${esc(t("regNo"))}:</strong> ${esc(s.regNo)}</p>
+              <p><strong>${esc(t("course"))}:</strong> ${esc(s.course)} (${esc(s.year || "-")})</p>
+              <p><strong>${esc(t("sponsorship"))}:</strong> ${esc(normalizeSponsorship(s.sponsorship))}</p>
+              <p><strong>${esc(t("origin"))}:</strong> ${esc(s.origin || "-")}</p>
+              <p><strong>${esc(t("email"))}:</strong> ${esc(s.email || "-")}</p>
+              <p><strong>${esc(t("phone"))}:</strong> ${esc(s.phone || "-")} | <strong>Kin:</strong> ${esc(s.kinPhone || "-")}</p>
+            </div>
+          </div>
+          <div class="border-t border-slate-200 pt-3 text-xs">
+            <p class="font-bold text-slate-800 mb-1">${esc(t("contributionFee"))}</p>
+            <p>${esc(t("amountPaid"))}: <strong>TZS ${fmtMoney(totalPaid)}</strong> / TZS ${fmtMoney(totalFee)} (${esc(t("balance"))}: TZS ${fmtMoney(Math.max(0, totalFee - totalPaid))})</p>
+          </div>
+          ${(s.results || []).length > 0 ? `
+            <div class="border-t border-slate-200 pt-3 text-xs">
+              <p class="font-bold text-slate-800 mb-1">${esc(t("results"))}</p>
+              <ul class="space-y-1">
+                ${s.results.map((r) => `<li>${esc(r.semester)} — GPA: <strong>${esc(r.gpa)}</strong> ${r.notes ? `(${esc(r.notes)})` : ""}</li>`).join("")}
+              </ul>
+            </div>
+          ` : ""}
+        </div>`,
+        `<button type="button" onclick="window.print()" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold">${esc(t("printCard"))}</button>
+         <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-200 text-slate-800 text-sm font-semibold">${esc(t("cancel"))}</button>`
+      );
+    }
+
+    function exportStudentsCsv() {
+      const headers = ["Name", "RegNo", "Gender", "Origin", "Course", "Year", "Sponsorship", "Email", "Phone", "KinPhone", "Status", "StudentContributionPaidTZS"];
+      const rows = state.students.map((s) => {
+        const paid = (s.payments || []).reduce((acc, p) => acc + (Number(p.paid) || 0), 0);
+        return [s.name, s.regNo, s.gender, s.origin, s.course, s.year, normalizeSponsorship(s.sponsorship), s.email, s.phone, s.kinPhone, s.status, paid]
+          .map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",");
+      });
+      downloadTextFile([headers.join(","), ...rows].join("\n"), `zansasua_students_${new Date().toISOString().slice(0, 10)}.csv`, "text/csv");
+    }
+
+    function downloadTextFile(content, filename, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    // =========================================================================
+    // 11. ADMIN: RESULTS & UPLOADED PDF/IMAGES TAB
+    // =========================================================================
+    function getStudentAverageGpa(stu) {
+      const valid = (stu.results || []).map((r) => parseFloat(r.gpa)).filter((n) => !isNaN(n));
+      if (!valid.length) return null;
+      return (valid.reduce((a, b) => a + b, 0) / valid.length).toFixed(2);
+    }
+
+    function renderAdminResults() {
+      const years = [...new Set(state.students.map((s) => String(s.year || "")).filter(Boolean))].sort().reverse();
+      const q = (state.resultSearch || "").trim().toLowerCase();
+
+      const filtered = state.students.filter((s) => {
+        const sFiles = state.resultFiles.filter((f) => f.studentId === s.id);
+        const sRes = s.results || [];
+        const hasAny = sRes.length > 0 || sFiles.length > 0;
+
+        const matchQ = !q || [
+          s.name, s.regNo, s.course, s.year,
+          ...sRes.map((r) => `${r.semester} ${r.gpa} ${r.notes || ""}`),
+          ...sFiles.map((f) => `${f.semester} ${f.fileName}`)
+        ].some((v) => String(v || "").toLowerCase().includes(q));
+
+        const matchY = !state.resultFilterYear || String(s.year) === state.resultFilterYear;
+        const matchSem = !state.resultFilterSemester
+          || sRes.some((r) => r.semester === state.resultFilterSemester)
+          || sFiles.some((f) => f.semester === state.resultFilterSemester);
+        const matchHas = !state.resultFilterHasData
+          || (state.resultFilterHasData === "with" && hasAny)
+          || (state.resultFilterHasData === "without" && !hasAny);
+
+        return matchQ && matchY && matchSem && matchHas;
+      });
+
+      const totalWithGpa = state.students.filter((s) => (s.results || []).length > 0).length;
+      const totalFiles = state.resultFiles.length;
+
+      return `
+        <div class="space-y-5">
+          <!-- Summary Cards -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+              <p class="text-xs font-semibold text-slate-500">${esc(t("totalStudents"))}</p>
+              <p class="text-2xl font-extrabold text-slate-900 mt-1">${fmtMoney(state.students.length)}</p>
+            </div>
+            <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+              <p class="text-xs font-semibold text-slate-500">${esc(t("withResults"))}</p>
+              <p class="text-2xl font-extrabold text-emerald-700 mt-1">${fmtMoney(totalWithGpa)}</p>
+            </div>
+            <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+              <p class="text-xs font-semibold text-slate-500">${esc(t("uploadedFiles"))} (PDF / Picha)</p>
+              <p class="text-2xl font-extrabold text-sky-700 mt-1">${fmtMoney(totalFiles)}</p>
+            </div>
+          </div>
+
+          <!-- Search & Filter Bar -->
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="font-bold text-slate-900 text-base">${esc(t("resultsSummary"))} (${filtered.length})</h2>
+              <button type="button" onclick="exportResultsCsv()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i><span>${esc(t("exportCsv"))}</span>
+              </button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+              <input type="text" value="${esc(state.resultSearch)}" oninput="state.resultSearch=this.value;render();" placeholder="${esc(t("searchPlaceholder"))}" class="px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+              <select onchange="state.resultFilterYear=this.value;render();" class="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white">
+                <option value="">${esc(t("allYears"))}</option>
+                ${years.map((y) => `<option value="${y}" ${state.resultFilterYear === y ? "selected" : ""}>${y}</option>`).join("")}
+              </select>
+              <select onchange="state.resultFilterSemester=this.value;render();" class="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white">
+                <option value="">${esc(t("allSemesters"))}</option>
+                ${SEMESTERS.map((sm) => `<option value="${sm}" ${state.resultFilterSemester === sm ? "selected" : ""}>${sm}</option>`).join("")}
+              </select>
+              <select onchange="state.resultFilterHasData=this.value;render();" class="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white">
+                <option value="">${esc(t("allStatuses"))}</option>
+                <option value="with" ${state.resultFilterHasData === "with" ? "selected" : ""}>${esc(t("withResults"))}</option>
+                <option value="without" ${state.resultFilterHasData === "without" ? "selected" : ""}>${esc(t("withoutResults"))}</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Results List Table -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                  <tr>
+                    <th class="px-4 py-3 font-bold">${esc(t("fullName"))}</th>
+                    <th class="px-4 py-3 font-bold">${esc(t("regNo"))}</th>
+                    <th class="px-4 py-3 font-bold">${esc(t("course"))} / ${esc(t("year"))}</th>
+                    <th class="px-4 py-3 font-bold">${esc(t("results"))} (GPA)</th>
+                    <th class="px-4 py-3 font-bold">${esc(t("uploadedFiles"))}</th>
+                    <th class="px-4 py-3 font-bold text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${filtered.length === 0
+                    ? `<tr><td colspan="6" class="px-4 py-8 text-center text-slate-500">${esc(t("noData"))}</td></tr>`
+                    : filtered.map((s) => {
+                      const sRes = s.results || [];
+                      const sFiles = state.resultFiles.filter((f) => f.studentId === s.id);
+                      const avgGpa = getStudentAverageGpa(s);
+                      return `
+                        <tr class="hover:bg-slate-50/80 align-top">
+                          <td class="px-4 py-3">
+                            <div class="flex items-center gap-2.5">
+                              ${s.photo
+                                ? `<img src="${s.photo}" class="w-8 h-8 rounded-full object-cover border border-slate-200 shrink-0" />`
+                                : `<div class="w-8 h-8 rounded-full bg-emerald-100 text-emerald-800 font-bold flex items-center justify-center shrink-0">${esc((s.name || "S").charAt(0).toUpperCase())}</div>`}
+                              <div>
+                                <p class="font-bold text-slate-900">${esc(s.name)}</p>
+                                ${avgGpa ? `<p class="text-[11px] text-emerald-700 font-semibold">${state.lang === "sw" ? "Wastani GPA" : "Avg GPA"}: ${avgGpa}</p>` : ""}
+                              </div>
+                            </div>
+                          </td>
+                          <td class="px-4 py-3 font-mono font-semibold text-slate-700">${esc(s.regNo)}</td>
+                          <td class="px-4 py-3">
+                            <p class="font-semibold text-slate-800">${esc(s.course)}</p>
+                            <p class="text-[11px] text-slate-500">${esc(s.year || "-")}</p>
+                          </td>
+                          <td class="px-4 py-3">
+                            ${sRes.length === 0
+                              ? `<span class="text-slate-400 italic">${state.lang === "sw" ? "Hakuna GPA" : "No GPA"}</span>`
+                              : `<div class="flex flex-wrap gap-1.5 max-w-xs">
+                                  ${sRes.map((r) => `
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900 font-semibold text-[11px]" title="${esc(r.notes || "")}">
+                                      <span>${esc(r.semester.replace("Year ", "Y").replace(" - Semester ", "S"))}:</span>
+                                      <strong>${esc(r.gpa)}</strong>
+                                    </span>
+                                  `).join("")}
+                                </div>`}
+                          </td>
+                          <td class="px-4 py-3">
+                            ${sFiles.length === 0
+                              ? `<span class="text-slate-400 italic">-</span>`
+                              : `<div class="flex flex-wrap gap-1.5 max-w-xs">
+                                  ${sFiles.map((f) => `
+                                    <button type="button" onclick="viewResultFileModal('${f.id}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-sky-50 border border-sky-200 text-sky-800 hover:bg-sky-100 font-semibold text-[11px]">
+                                      <i data-lucide="file-text" class="w-3 h-3"></i>
+                                      <span>${esc(f.semester.replace("Year ", "Y").replace(" - Semester ", "S"))}</span>
+                                    </button>
+                                  `).join("")}
+                                </div>`}
+                          </td>
+                          <td class="px-4 py-3">
+                            <div class="flex items-center justify-end gap-1.5 whitespace-nowrap">
+                              <button type="button" onclick="openAddResultModal('${s.id}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-[11px]">+ GPA</button>
+                              <button type="button" onclick="openStudentResultsModal('${s.id}')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-[11px]">${esc(t("view"))}</button>
+                            </div>
+                          </td>
+                        </tr>
+                      `;
+                    }).join("")}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function openStudentResultsModal(studentId) {
+      const stu = state.students.find((s) => s.id === studentId);
+      if (!stu) return;
+      const files = state.resultFiles.filter((f) => f.studentId === stu.id);
+      const body = `
+        <div class="space-y-4">
+          <div class="text-xs text-slate-600">${esc(stu.regNo)} &middot; ${esc(stu.course)} (${esc(stu.year || "-")})</div>
+          <div>
+            <h4 class="font-bold text-slate-900 text-xs mb-2">${esc(t("results"))} (GPA)</h4>
+            ${(stu.results || []).length === 0
+              ? `<p class="text-xs text-slate-500">${esc(t("noData"))}</p>`
+              : `<div class="space-y-2">
+                  ${stu.results.map((r) => `
+                    <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2 text-xs">
+                      <div>
+                        <p class="font-bold text-slate-900">${esc(r.semester)}</p>
+                        <p class="text-slate-600">GPA: <strong class="text-emerald-700">${esc(r.gpa)}</strong> ${r.notes ? `&middot; ${esc(r.notes)}` : ""}</p>
+                      </div>
+                      <button type="button" onclick="deleteResultRecord('${stu.id}', '${r.id}');closeModal();" class="p-1.5 rounded-lg text-rose-600 hover:bg-rose-100"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                    </div>
+                  `).join("")}
+                </div>`}
+          </div>
+          <div>
+            <h4 class="font-bold text-slate-900 text-xs mb-2">${esc(t("uploadedFiles"))} (${files.length})</h4>
+            ${files.length === 0
+              ? `<p class="text-xs text-slate-500">${esc(t("noData"))}</p>`
+              : `<div class="space-y-2">
+                  ${files.map((f) => `
+                    <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2 text-xs">
+                      <div class="min-w-0">
+                        <p class="font-bold text-slate-900 truncate">${esc(f.semester)} — ${esc(f.fileName)}</p>
+                        <p class="text-slate-500">${fmtDate(f.uploadedAt)}</p>
+                      </div>
+                      <div class="flex items-center gap-1.5 shrink-0">
+                        <button type="button" onclick="viewResultFileModal('${f.id}')" class="px-2.5 py-1 rounded-lg bg-sky-100 text-sky-800 font-bold">${esc(t("view"))}</button>
+                        <a href="${f.dataUrl}" download="${esc(f.fileName)}" class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 font-bold">↓</a>
+                      </div>
+                    </div>
+                  `).join("")}
+                </div>`}
+          </div>
+        </div>
+      `;
+      openModal(
+        `${t("results")} — ${stu.name}`,
+        body,
+        `<button type="button" onclick="closeModal();openAddResultModal('${stu.id}')" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold">+ ${esc(t("addGpa"))}</button>
+         <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-200 text-slate-800 text-sm font-semibold">${esc(t("cancel"))}</button>`
+      );
+    }
+
+    function exportResultsCsv() {
+      const headers = ["Name", "RegNo", "Course", "Year", "AverageGPA", "SemesterResults", "UploadedFilesCount"];
+      const rows = state.students.map((s) => {
+        const avg = getStudentAverageGpa(s) || "";
+        const resStr = (s.results || []).map((r) => `${r.semester}: ${r.gpa}${r.notes ? " (" + r.notes + ")" : ""}`).join(" | ");
+        const fileCount = state.resultFiles.filter((f) => f.studentId === s.id).length;
+        return [s.name, s.regNo, s.course, s.year, avg, resStr, fileCount]
+          .map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",");
+      });
+      downloadTextFile([headers.join(","), ...rows].join("\n"), `zansasua_results_${new Date().toISOString().slice(0, 10)}.csv`, "text/csv");
+    }
+
+    function openAddResultModal(studentId) {
+      const stu = state.students.find((s) => s.id === studentId);
+      if (!stu) return;
+      openModal(
+        `${t("results")}: ${stu.name}`,
+        `<form id="addResultForm" class="space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("semester"))}</label>
+            <select name="semester" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+              ${SEMESTERS.map((sm) => `<option value="${sm}">${sm}</option>`).join("")}
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">GPA (0.0 - 5.0)</label>
+            <input name="gpa" type="number" step="0.01" min="0" max="5" required placeholder="4.20" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">${state.lang === "sw" ? "Maelezo / Masomo" : "Notes / Remarks"}</label>
+            <input name="notes" placeholder="First Class / Pass..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+        </form>`,
+        `<button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-200 text-slate-800 text-sm font-semibold">${esc(t("cancel"))}</button>
+         <button type="submit" form="addResultForm" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold">${esc(t("save"))}</button>`
+      );
+      document.getElementById("addResultForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const rec = { id: uid("res"), semester: fd.get("semester"), gpa: Number(fd.get("gpa")).toFixed(2), notes: fd.get("notes").trim(), createdAt: new Date().toISOString() };
+        const updated = [...(stu.results || []), rec];
+        await dbSave("zansasua_students", stu.id, { ...stu, results: updated, updatedAt: new Date().toISOString() });
+        await recordActivity("Results", "Added GPA", `${stu.name} - ${rec.semester} (GPA ${rec.gpa})`);
+        closeModal();
+        showToast(state.lang === "sw" ? "Matokeo yamehifadhiwa!" : "Results saved!", "success");
+      });
+    }
+
+    async function deleteResultRecord(studentId, resId) {
+      const stu = state.students.find((s) => s.id === studentId);
+      if (!stu) return;
+      const updated = (stu.results || []).filter((r) => r.id !== resId);
+      await dbSave("zansasua_students", stu.id, { ...stu, results: updated });
+      await recordActivity("Results", "Deleted GPA", `${stu.name}`);
+      showToast(state.lang === "sw" ? "Matokeo yamefutwa." : "Result deleted.", "info");
+    }
+
+    function viewResultFileModal(fileId) {
+      const f = state.resultFiles.find((x) => x.id === fileId);
+      if (!f) return;
+      const isPdf = (f.fileType || "").includes("pdf") || (f.fileName || "").toLowerCase().endsWith(".pdf");
+      const preview = isPdf
+        ? `<iframe src="${f.dataUrl}" class="w-full h-[65vh] rounded-xl border border-slate-200"></iframe>`
+        : `<img src="${f.dataUrl}" alt="${esc(f.fileName)}" class="max-w-full h-auto mx-auto rounded-xl border border-slate-200" />`;
+      openModal(
+        `${f.semester} — ${f.fileName}`,
+        preview,
+        `<a href="${f.dataUrl}" download="${esc(f.fileName)}" class="px-4 py-2 rounded-xl bg-emerald-700 text-white text-sm font-bold">${state.lang === "sw" ? "Pakua" : "Download"}</a>
+         <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-200 text-slate-800 text-sm font-semibold">${esc(t("cancel"))}</button>`
+      );
+    }
+
+    // =========================================================================
+    // 12. ADMIN: PAYMENTS TAB (RESTRICTED TO ADMIN, CHAIRMAN, MLEZI, FINANCE)
+    // =========================================================================
+    function renderAdminPayments() {
+      const editable = canEditFinance();
+      const selectedId = state.selectedStudentId || (state.students[0]?.id || "");
+      const stu = state.students.find((s) => s.id === selectedId);
+
+      return `
+        <div class="space-y-5">
+          ${!editable ? `
+            <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-900 flex items-center gap-2">
+              <i data-lucide="lock" class="w-4 h-4 shrink-0"></i>
+              <span>${esc(t("readOnlyFinance"))}</span>
+            </div>
+          ` : ""}
+
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
+            <div class="flex-1 min-w-[220px]">
+              <label class="block text-xs font-semibold text-slate-600 mb-1">${esc(t("students"))}</label>
+              <select onchange="state.selectedStudentId=this.value;render();" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+                ${state.students.length === 0 ? `<option value="">${esc(t("noData"))}</option>` : state.students.map((s) => `<option value="${s.id}" ${s.id === selectedId ? "selected" : ""}>${esc(s.name)} (${esc(s.regNo)})</option>`).join("")}
+              </select>
+            </div>
+            ${stu && editable ? `<button type="button" onclick="openAddPaymentModal('${stu.id}')" class="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold">+ ${state.lang === "sw" ? "Rekodi Mchango" : "Record Contribution"}</button>` : ""}
+          </div>
+
+          ${stu ? `
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+              <div class="px-5 py-3.5 border-b border-slate-100 font-bold text-sm text-slate-900">${esc(t("contributionFee"))} — ${esc(stu.name)}</div>
+              <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs">
+                  <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                    <tr>
+                      <th class="px-4 py-3 font-bold">${esc(t("semester"))}</th>
+                      <th class="px-4 py-3 font-bold">${esc(t("feeAmount"))}</th>
+                      <th class="px-4 py-3 font-bold">${esc(t("amountPaid"))}</th>
+                      <th class="px-4 py-3 font-bold">${esc(t("balance"))}</th>
+                      <th class="px-4 py-3 font-bold">${esc(t("paymentMethod"))} / ${esc(t("receiptNo"))}</th>
+                      <th class="px-4 py-3 font-bold">Status</th>
+                      ${editable ? `<th class="px-4 py-3 font-bold text-right">Action</th>` : ""}
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100">
+                    ${(stu.payments || []).length === 0
+                      ? `<tr><td colspan="${editable ? 7 : 6}" class="px-4 py-6 text-center text-slate-500">${esc(t("noData"))}</td></tr>`
+                      : stu.payments.map((p) => {
+                        const bal = Math.max(0, (Number(p.fee) || 0) - (Number(p.paid) || 0));
+                        const st = bal === 0 && Number(p.paid) > 0 ? "paid" : Number(p.paid) > 0 ? "partial" : "unpaid";
+                        return `
+                          <tr>
+                            <td class="px-4 py-3 font-semibold text-slate-900">${esc(p.semester)}</td>
+                            <td class="px-4 py-3">TZS ${fmtMoney(p.fee)}</td>
+                            <td class="px-4 py-3 font-bold text-emerald-700">TZS ${fmtMoney(p.paid)}</td>
+                            <td class="px-4 py-3 font-bold ${bal > 0 ? "text-rose-600" : "text-slate-500"}">TZS ${fmtMoney(bal)}</td>
+                            <td class="px-4 py-3">${esc(p.method || "-")} &middot; <span class="font-mono">${esc(p.receipt || "-")}</span></td>
+                            <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full font-semibold ${st === "paid" ? "bg-emerald-100 text-emerald-800" : st === "partial" ? "bg-amber-100 text-amber-800" : "bg-rose-100 text-rose-800"}">${esc(t(st))}</span></td>
+                            ${editable ? `<td class="px-4 py-3 text-right"><button type="button" onclick="deletePaymentRecord('${stu.id}', '${p.id}')" class="p-1.5 rounded-lg text-rose-600 hover:bg-rose-100"><i data-lucide="trash-2" class="w-4 h-4"></i></button></td>` : ""}
+                          </tr>
+                        `;
+                      }).join("")}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ` : ""}
+        </div>
+      `;
+    }
+
+    function openAddPaymentModal(studentId) {
+      if (!canEditFinance()) { showToast(t("readOnlyFinance"), "error"); return; }
+      const stu = state.students.find((s) => s.id === studentId);
+      if (!stu) return;
+      openModal(
+        `${t("contributionFee")}: ${stu.name}`,
+        `<form id="addPaymentForm" class="space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("semester"))}</label>
+            <select name="semester" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+              ${SEMESTERS.map((sm) => `<option value="${sm}">${sm}</option>`).join("")}
+            </select>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("feeAmount"))}</label>
+              <input name="fee" type="number" min="0" required value="20000" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("amountPaid"))}</label>
+              <input name="paid" type="number" min="0" required value="20000" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("paymentMethod"))}</label>
+              <select name="method" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+                <option value="M-Pesa / TigoPesa / AirtelMoney">Mobile Money</option>
+                <option value="Bank (CRDB / NMB / PBZ)">Bank</option>
+                <option value="Cash">Cash</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("receiptNo"))}</label>
+              <input name="receipt" placeholder="REC-..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+          </div>
+        </form>`,
+        `<button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-200 text-slate-800 text-sm font-semibold">${esc(t("cancel"))}</button>
+         <button type="submit" form="addPaymentForm" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold">${esc(t("save"))}</button>`
+      );
+      document.getElementById("addPaymentForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const rec = {
+          id: uid("pay"),
+          semester: fd.get("semester"),
+          fee: Number(fd.get("fee")) || 0,
+          paid: Number(fd.get("paid")) || 0,
+          method: fd.get("method"),
+          receipt: fd.get("receipt").trim(),
+          date: new Date().toISOString()
+        };
+        const updated = [...(stu.payments || []), rec];
+        await dbSave("zansasua_students", stu.id, { ...stu, payments: updated, updatedAt: new Date().toISOString() });
+        await recordActivity("Finance", "Recorded Contribution Fee", `${stu.name} (${rec.semester}) - Paid TZS ${fmtMoney(rec.paid)}`);
+        closeModal();
+        showToast(state.lang === "sw" ? "Malipo yamerekodiwa!" : "Payment recorded!", "success");
+      });
+    }
+
+    async function deletePaymentRecord(studentId, payId) {
+      if (!canEditFinance()) { showToast(t("readOnlyFinance"), "error"); return; }
+      const stu = state.students.find((s) => s.id === studentId);
+      if (!stu) return;
+      const updated = (stu.payments || []).filter((p) => p.id !== payId);
+      await dbSave("zansasua_students", stu.id, { ...stu, payments: updated });
+      await recordActivity("Finance", "Deleted Contribution Fee", `${stu.name}`);
+      showToast(state.lang === "sw" ? "Rekodi ya malipo imefutwa." : "Payment record deleted.", "info");
+    }
+
+    // =========================================================================
+    // 13. ADMIN: COMMENTS TAB (WITH REPLIES & ANONYMITY)
+    // =========================================================================
+    function renderAdminComments() {
+      const admin = getCurrentAdmin();
+      const canSeeAll = canViewLogsAndAllComments();
+      const list = state.comments.filter((c) => {
+        if (!canSeeAll) return c.targetLeader === admin.username;
+        return state.commentLeaderFilter === "all" || c.targetLeader === state.commentLeaderFilter;
+      });
+
+      return `
+        <div class="space-y-4">
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="font-bold text-slate-900 text-base">${esc(t("comments"))} (${list.length})</h2>
+              ${canSeeAll ? `<p class="text-xs text-emerald-700 mt-0.5">${esc(t("allLeadersViewNote"))}</p>` : ""}
+            </div>
+            ${canSeeAll ? `
+              <select onchange="state.commentLeaderFilter=this.value;render();" class="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white">
+                <option value="all">${state.lang === "sw" ? "Viongozi Wote" : "All Leaders"}</option>
+                ${state.admins.map((a) => `<option value="${a.username}" ${state.commentLeaderFilter === a.username ? "selected" : ""}>${esc(a.name)} (@${esc(a.username)})</option>`).join("")}
+              </select>
+            ` : ""}
+          </div>
+
+          ${list.length === 0
+            ? `<div class="bg-white rounded-2xl p-8 text-center text-xs text-slate-500 border border-slate-200">${esc(t("noData"))}</div>`
+            : `<div class="space-y-3">
+                ${list.map((c) => {
+                  const sender = c.anonymous ? t("anonymousLabel") : `${c.studentName} (${c.regNo})`;
+                  return `
+                    <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
+                      <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div class="flex items-center gap-2">
+                          <span class="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 font-bold">@${esc(c.targetLeader)}</span>
+                          <span class="font-bold text-slate-900">${esc(sender)}</span>
+                        </div>
+                        <span class="text-slate-400">${fmtDate(c.createdAt)}</span>
+                      </div>
+                      <div>
+                        ${c.subject ? `<p class="font-bold text-sm text-slate-900">${esc(c.subject)}</p>` : ""}
+                        <p class="text-sm text-slate-700 mt-1 whitespace-pre-wrap">${esc(c.message)}</p>
+                      </div>
+                      ${(c.replies || []).length > 0 ? `
+                        <div class="pl-3 border-l-2 border-emerald-400 space-y-2">
+                          ${c.replies.map((r) => `
+                            <div class="bg-emerald-50/70 rounded-xl p-2.5 text-xs">
+                              <p class="font-bold text-emerald-900">${esc(r.leaderName)} <span class="font-normal text-slate-500">&middot; ${fmtDate(r.createdAt)}</span></p>
+                              <p class="text-slate-700 mt-1">${esc(r.text)}</p>
+                            </div>
+                          `).join("")}
+                        </div>
+                      ` : ""}
+                      <form onsubmit="submitLeaderReply(event, '${c.id}')" class="flex gap-2 pt-1">
+                        <input name="reply" required placeholder="${esc(t("replyPlaceholder"))}" class="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+                        <button type="submit" class="px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shrink-0">${esc(t("sendReply"))}</button>
+                      </form>
+                    </div>
+                  `;
+                }).join("")}
+              </div>`}
+        </div>
+      `;
+    }
+
+    async function submitLeaderReply(e, commentId) {
+      e.preventDefault();
+      const text = e.target.reply.value.trim();
+      if (!text) return;
+      const admin = getCurrentAdmin();
+      const c = state.comments.find((x) => x.id === commentId);
+      if (!c) return;
+      const reply = {
+        id: uid("rep"),
+        leaderUsername: admin.username,
+        leaderName: `${admin.name} (${state.lang === "sw" ? admin.titleSw : admin.titleEn})`,
+        text,
+        createdAt: new Date().toISOString()
+      };
+      await dbSave("zansasua_comments", c.id, { ...c, replies: [...(c.replies || []), reply] });
+      await recordActivity("Comments", "Replied to Student Comment", `Target: @${c.targetLeader}`);
+      showToast(state.lang === "sw" ? "Jibu limetumwa!" : "Reply sent!", "success");
+    }
+
+    // =========================================================================
+    // 13B. ANNOUNCEMENTS / NOTICE BOARD (ALL LEADERS POST -> ALL STUDENTS SEE)
+    // =========================================================================
+    function canManageAnnouncement(ann) {
+      const admin = getCurrentAdmin();
+      if (!admin) return false;
+      return LOG_AND_ALL_COMMENT_VIEWERS.has(admin.username) || ann.authorUsername === admin.username;
+    }
+
+    function renderLatestAnnouncementsPreview(limit = 3) {
+      const list = state.announcements.slice(0, limit);
+      if (list.length === 0) {
+        return `<p class="text-xs text-slate-500">${esc(t("noAnnouncements"))}</p>`;
+      }
+      return `<div class="space-y-2.5">
+        ${list.map((a) => `
+          <div class="p-3 rounded-xl border ${a.priority === "urgent" ? "bg-rose-50/70 border-rose-200" : "bg-slate-50 border-slate-200"} text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-1.5 mb-1">
+              <div class="flex items-center gap-1.5 min-w-0">
+                ${a.pinned ? `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">${esc(t("pinnedLabel"))}</span>` : ""}
+                ${a.priority === "urgent" ? `<span class="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold">${esc(t("urgentLabel"))}</span>` : ""}
+                <p class="font-bold text-slate-900 truncate">${esc(a.title)}</p>
+              </div>
+              <span class="text-[11px] text-slate-500 shrink-0">${fmtDate(a.createdAt)}</span>
+            </div>
+            <p class="text-slate-700 line-clamp-2 whitespace-pre-wrap">${esc(a.message)}</p>
+            <p class="text-[11px] text-emerald-800 font-semibold mt-1">${esc(state.lang === "sw" ? (a.authorTitleSw || a.authorName) : (a.authorTitleEn || a.authorName))}</p>
+          </div>
+        `).join("")}
+      </div>`;
+    }
+
+    function renderAnnouncementsBoard(isAdmin = false) {
+      return `
+        <div class="space-y-5">
+          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="font-bold text-slate-900 text-base flex items-center gap-2">
+                <i data-lucide="megaphone" class="w-5 h-5 text-emerald-700"></i>
+                <span>${esc(t("announcements"))} (${state.announcements.length})</span>
+              </h2>
+              <p class="text-xs text-slate-500 mt-0.5">${state.lang === "sw"
+                ? "Bango la matangazo rasmi la ZANSASUA — matangazo ya viongozi wote yanaonekana kwa wanafunzi wote."
+                : "Official ZANSASUA notice board — announcements posted by leaders appear to all students in real time."}</p>
+            </div>
+            ${isAdmin ? `
+              <button type="button" onclick="openAnnouncementModal()" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-sm">
+                <i data-lucide="plus" class="w-4 h-4"></i>
+                <span>${esc(t("postAnnouncement"))}</span>
+              </button>
+            ` : ""}
+          </div>
+
+          ${state.announcements.length === 0
+            ? `<div class="bg-white rounded-2xl p-10 text-center text-sm text-slate-500 border border-slate-200">
+                <i data-lucide="megaphone" class="w-8 h-8 text-slate-300 mx-auto mb-2"></i>
+                <p>${esc(t("noAnnouncements"))}</p>
+              </div>`
+            : `<div class="space-y-3">
+                ${state.announcements.map((a) => {
+                  const canEdit = isAdmin && canManageAnnouncement(a);
+                  const authorRole = state.lang === "sw" ? (a.authorTitleSw || a.authorName) : (a.authorTitleEn || a.authorName);
+                  return `
+                    <article class="bg-white rounded-2xl p-5 border shadow-sm space-y-2.5 ${a.priority === "urgent" ? "border-rose-300 ring-1 ring-rose-100" : "border-slate-200"}">
+                      <div class="flex flex-wrap items-start justify-between gap-2">
+                        <div class="space-y-1 min-w-0">
+                          <div class="flex flex-wrap items-center gap-1.5">
+                            ${a.pinned ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-bold"><i data-lucide="pin" class="w-3 h-3"></i>${esc(t("pinnedLabel"))}</span>` : ""}
+                            ${a.priority === "urgent" ? `<span class="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[11px] font-bold">${esc(t("urgentLabel"))}</span>` : ""}
+                            <h3 class="text-base font-extrabold text-slate-900">${esc(a.title)}</h3>
+                          </div>
+                          <p class="text-xs text-slate-500">
+                            ${esc(t("postedBy"))}: <strong class="text-emerald-800">${esc(a.authorName)}</strong> (${esc(authorRole)}) &middot; ${fmtDate(a.createdAt)}
+                          </p>
+                        </div>
+                        ${canEdit ? `
+                          <div class="flex items-center gap-1 shrink-0">
+                            <button type="button" onclick="openAnnouncementModal('${a.id}')" title="${esc(t("edit"))}" class="p-1.5 rounded-lg hover:bg-sky-100 text-sky-700"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+                            <button type="button" onclick="confirmDeleteAnnouncement('${a.id}')" title="${esc(t("delete"))}" class="p-1.5 rounded-lg hover:bg-rose-100 text-rose-700"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                          </div>
+                        ` : ""}
+                      </div>
+                      <p class="text-sm text-slate-700 leading-relaxed whitespace-pre-wrap">${esc(a.message)}</p>
+                    </article>
+                  `;
+                }).join("")}
+              </div>`}
+        </div>
+      `;
+    }
+
+    function openAnnouncementModal(annId = null) {
+      const admin = getCurrentAdmin();
+      if (!admin) return;
+      const ann = annId ? state.announcements.find((x) => x.id === annId) : null;
+      if (ann && !canManageAnnouncement(ann)) {
+        showToast(state.lang === "sw" ? "Huna ruhusa ya kuhariri tangazo hili." : "You cannot edit this announcement.", "error");
+        return;
+      }
+
+      openModal(
+        ann ? t("editAnnouncement") : t("postAnnouncement"),
+        `<form id="announcementForm" class="space-y-3 text-sm">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("announcementTitle"))} *</label>
+            <input name="title" required value="${esc(ann?.title || "")}" placeholder="${state.lang === "sw" ? "mf. Kikao cha Wanachama..." : "e.g. General Meeting..."}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("announcementMessage"))} *</label>
+            <textarea name="message" rows="5" required placeholder="${state.lang === "sw" ? "Andika tangazo kamili hapa..." : "Write full announcement details here..."}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">${esc(ann?.message || "")}</textarea>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("announcementPriority"))}</label>
+              <select name="priority" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+                <option value="normal" ${(ann?.priority || "normal") === "normal" ? "selected" : ""}>${esc(t("priorityNormal"))}</option>
+                <option value="urgent" ${ann?.priority === "urgent" ? "selected" : ""}>${esc(t("priorityUrgent"))}</option>
+              </select>
+            </div>
+            <label class="flex items-center gap-2 text-xs text-slate-700 font-semibold cursor-pointer pt-4">
+              <input name="pinned" type="checkbox" ${ann?.pinned ? "checked" : ""} class="rounded border-slate-300 text-emerald-700" />
+              <span>${esc(t("pinAnnouncement"))}</span>
+            </label>
+          </div>
+        </form>`,
+        `<button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-200 text-slate-800 text-sm font-semibold">${esc(t("cancel"))}</button>
+         <button type="submit" form="announcementForm" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold">${esc(t("save"))}</button>`
+      );
+
+      document.getElementById("announcementForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const now = new Date().toISOString();
+        const rec = {
+          id: ann ? ann.id : uid("ann"),
+          title: fd.get("title").trim(),
+          message: fd.get("message").trim(),
+          priority: fd.get("priority"),
+          pinned: e.target.pinned.checked,
+          authorUsername: ann ? ann.authorUsername : admin.username,
+          authorName: ann ? ann.authorName : admin.name,
+          authorTitleSw: ann ? ann.authorTitleSw : admin.titleSw,
+          authorTitleEn: ann ? ann.authorTitleEn : admin.titleEn,
+          createdAt: ann ? ann.createdAt : now,
+          updatedAt: now
+        };
+        await dbSave("zansasua_announcements", rec.id, rec);
+        state.announcements.sort((a, b) => {
+          const pinDiff = (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0);
+          if (pinDiff !== 0) return pinDiff;
+          return (b.createdAt || "").localeCompare(a.createdAt || "");
+        });
+        await recordActivity("Announcements", ann ? "Updated Announcement" : "Posted Announcement", rec.title);
+        closeModal();
+        showToast(state.lang === "sw" ? "Tangazo limechapishwa kwa wanafunzi wote!" : "Announcement published to all students!", "success");
+      });
+    }
+
+    function confirmDeleteAnnouncement(annId) {
+      const ann = state.announcements.find((x) => x.id === annId);
+      if (!ann || !canManageAnnouncement(ann)) return;
+      openModal(
+        t("delete"),
+        `<p>${state.lang === "sw" ? `Una uhakika unataka kufuta tangazo <strong>${esc(ann.title)}</strong>?` : `Are you sure you want to delete announcement <strong>${esc(ann.title)}</strong>?`}</p>`,
+        `<button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-200 text-slate-800 text-sm font-semibold">${esc(t("cancel"))}</button>
+         <button type="button" onclick="deleteAnnouncementNow('${ann.id}')" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold">${esc(t("delete"))}</button>`
+      );
+    }
+
+    async function deleteAnnouncementNow(annId) {
+      const ann = state.announcements.find((x) => x.id === annId);
+      await dbDelete("zansasua_announcements", annId);
+      if (ann) await recordActivity("Announcements", "Deleted Announcement", ann.title);
+      closeModal();
+      showToast(state.lang === "sw" ? "Tangazo limefutwa." : "Announcement deleted.", "info");
+    }
+
+    // =========================================================================
+    // 14. ADMIN: ACTIVITY LOG (ADMIN, CHAIRMAN, MLEZI ONLY)
+    // =========================================================================
+    function renderAdminLogs() {
+      if (!canViewLogsAndAllComments()) return "";
+      const filtered = state.logs.filter((l) => {
+        const matchActor = state.logFilterActor === "all" || l.actorUsername === state.logFilterActor;
+        const q = state.logSearch.trim().toLowerCase();
+        const matchQ = !q || [l.actorUsername, l.module, l.action, l.details].some((v) => String(v || "").toLowerCase().includes(q));
+        return matchActor && matchQ;
+      });
+
+      return `
+        <div class="space-y-4">
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
+            <h2 class="font-bold text-slate-900 text-base">${esc(t("activityLog"))} (${filtered.length})</h2>
+            <div class="flex flex-wrap items-center gap-2">
+              <input value="${esc(state.logSearch)}" oninput="state.logSearch=this.value;render();" placeholder="${esc(t("searchPlaceholder"))}" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs" />
+              <select onchange="state.logFilterActor=this.value;render();" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs bg-white">
+                <option value="all">${state.lang === "sw" ? "Wasimamizi Wote" : "All Leaders"}</option>
+                ${state.admins.map((a) => `<option value="${a.username}" ${state.logFilterActor === a.username ? "selected" : ""}>@${esc(a.username)}</option>`).join("")}
+              </select>
+              <button type="button" onclick="exportLogsCsv()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold">${esc(t("exportCsv"))}</button>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                  <tr>
+                    <th class="px-4 py-3 font-bold">Time</th>
+                    <th class="px-4 py-3 font-bold">Leader</th>
+                    <th class="px-4 py-3 font-bold">Module</th>
+                    <th class="px-4 py-3 font-bold">Action</th>
+                    <th class="px-4 py-3 font-bold">Details</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${filtered.length === 0
+                    ? `<tr><td colspan="5" class="px-4 py-6 text-center text-slate-500">${esc(t("noData"))}</td></tr>`
+                    : filtered.slice(0, 100).map((l) => `
+                      <tr>
+                        <td class="px-4 py-2.5 text-slate-500 whitespace-nowrap">${fmtDate(l.timestamp)}</td>
+                        <td class="px-4 py-2.5 font-bold text-slate-900">@${esc(l.actorUsername)}</td>
+                        <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded bg-slate-100 font-semibold">${esc(l.module)}</span></td>
+                        <td class="px-4 py-2.5 font-semibold text-emerald-800">${esc(l.action)}</td>
+                        <td class="px-4 py-2.5 text-slate-600">${esc(l.details)}</td>
+                      </tr>
+                    `).join("")}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function exportLogsCsv() {
+      const headers = ["Timestamp", "Leader", "Role", "Module", "Action", "Details"];
+      const rows = state.logs.map((l) => [l.timestamp, l.actorUsername, l.actorRole, l.module, l.action, l.details]
+        .map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(","));
+      downloadTextFile([headers.join(","), ...rows].join("\n"), `zansasua_logs_${new Date().toISOString().slice(0, 10)}.csv`, "text/csv");
+    }
+
+    // =========================================================================
+    // 15. ADMIN: SYSTEM CONTROLS (ADMINS, PASSWORD, LOGO UPLOAD, BACKUP)
+    // =========================================================================
+    function renderAdminControls() {
+      const me = getCurrentAdmin();
+      return `
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <!-- Change Own Password & ZANSASUA Logo -->
+          <div class="space-y-5">
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+              <h3 class="font-bold text-slate-900 text-sm mb-3">${state.lang === "sw" ? "Badilisha Password Yako" : "Change Your Password"} (@${esc(me.username)})</h3>
+              <form id="changeAdminPassForm" class="flex gap-2">
+                <input name="newPass" type="password" required minlength="4" placeholder="${state.lang === "sw" ? "Password mpya..." : "New password..."}" class="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+                <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold">${esc(t("save"))}</button>
+              </form>
+            </div>
+
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-3">
+              <h3 class="font-bold text-slate-900 text-sm">${state.lang === "sw" ? "Nembo Rasmi ya ZANSASUA (Inasawazishwa Simu Zote)" : "Official ZANSASUA Logo (Synced Across All Phones)"}</h3>
+              <div class="flex items-center gap-4">
+                ${renderLogoMarkup("w-14 h-14")}
+                <div class="flex-1">
+                  <input id="logoUploadInput" type="file" accept="image/*" class="w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-emerald-50 file:text-emerald-700 file:font-semibold" />
+                  <p class="text-[11px] text-slate-500 mt-1">${state.lang === "sw" ? "Pakia nembo ya ZANSASUA mara moja tu; itaonekana kwenye vichwa na watermark ya kila simu." : "Upload the ZANSASUA logo once; it updates headers and watermarks on all devices."}</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-3">
+              <h3 class="font-bold text-slate-900 text-sm">${state.lang === "sw" ? "Nakala ya Akiba (Backup)" : "Database Backup"}</h3>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" onclick="exportFullJsonBackup()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold">${state.lang === "sw" ? "Pakua Backup (JSON)" : "Download JSON Backup"}</button>
+                <button type="button" onclick="openCloudHelpModal()" class="px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold">${esc(t("cloudHelpBtn"))}</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Manage Leader Accounts -->
+          <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="font-bold text-slate-900 text-sm">${state.lang === "sw" ? "Akaunti za Viongozi / Admin" : "Leader / Admin Accounts"} (${state.admins.length})</h3>
+              <button type="button" onclick="openAddAdminModal()" class="px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold">+ Admin</button>
+            </div>
+            <div class="divide-y divide-slate-100 max-h-[420px] overflow-y-auto">
+              ${state.admins.map((a) => `
+                <div class="py-2.5 flex items-center justify-between gap-2 text-xs">
+                  <div>
+                    <p class="font-bold text-slate-900">${esc(a.name)} <span class="font-mono font-normal text-slate-500">(@${esc(a.username)})</span></p>
+                    <p class="text-[11px] text-slate-500">${esc(state.lang === "sw" ? a.titleSw : a.titleEn)} &middot; ${a.active ? (state.lang === "sw" ? "Hai" : "Active") : (state.lang === "sw" ? "Imesitishwa" : "Disabled")}</p>
+                  </div>
+                  ${a.username !== "admin" ? `
+                    <button type="button" onclick="toggleAdminActive('${a.id}')" class="px-2.5 py-1 rounded-lg border text-xs font-semibold ${a.active ? "border-amber-300 text-amber-800 bg-amber-50" : "border-emerald-300 text-emerald-800 bg-emerald-50"}">
+                      ${a.active ? (state.lang === "sw" ? "Sitisha" : "Disable") : (state.lang === "sw" ? "Washa" : "Enable")}
+                    </button>
+                  ` : `<span class="text-[11px] font-bold text-emerald-700">Root</span>`}
+                </div>
+              `).join("")}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function openAddAdminModal() {
+      openModal(
+        state.lang === "sw" ? "Ongeza Kiongozi Mpya" : "Add New Leader",
+        `<form id="addAdminForm" class="space-y-3">
+          <input name="name" required placeholder="${state.lang === "sw" ? "Jina la Kiongozi" : "Leader Name"}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          <input name="title" required placeholder="${state.lang === "sw" ? "Wadhifa (mf. Mhazini Msaidizi)" : "Title / Role"}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          <input name="username" required placeholder="username" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          <input name="password" required value="admin123" placeholder="password" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+        </form>`,
+        `<button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-200 text-slate-800 text-sm font-semibold">${esc(t("cancel"))}</button>
+         <button type="submit" form="addAdminForm" class="px-4 py-2 rounded-xl bg-emerald-700 text-white text-sm font-bold">${esc(t("save"))}</button>`
+      );
+      document.getElementById("addAdminForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const uname = fd.get("username").trim().toLowerCase().replace(/\s+/g, "_");
+        if (state.admins.some((a) => a.username === uname)) {
+          showToast("Username already exists.", "error");
+          return;
+        }
+        const rec = {
+          id: uname,
+          username: uname,
+          password: fd.get("password").trim(),
+          name: fd.get("name").trim(),
+          titleSw: fd.get("title").trim(),
+          titleEn: fd.get("title").trim(),
+          active: true
+        };
+        await dbSave("zansasua_admins", rec.id, rec);
+        await recordActivity("Controls", "Added Leader Account", `@${rec.username} (${rec.name})`);
+        closeModal();
+        showToast(state.lang === "sw" ? "Kiongozi ameongezwa!" : "Leader added!", "success");
+      });
+    }
+
+    async function toggleAdminActive(adminId) {
+      const a = state.admins.find((x) => x.id === adminId);
+      if (!a || a.username === "admin") return;
+      await dbSave("zansasua_admins", a.id, { ...a, active: !a.active });
+      await recordActivity("Controls", a.active ? "Disabled Leader" : "Enabled Leader", `@${a.username}`);
+    }
+
+    function exportFullJsonBackup() {
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        project: "zansasua",
+        students: state.students,
+        admins: state.admins,
+        comments: state.comments,
+        announcements: state.announcements,
+        logs: state.logs
+      };
+      downloadTextFile(JSON.stringify(payload, null, 2), `zansasua_backup_${new Date().toISOString().slice(0, 10)}.json`, "application/json");
+    }
+
+    // =========================================================================
+    // 16. STUDENT PORTAL RENDERING
+    // =========================================================================
+    function renderStudentPortal() {
+      const stu = getCurrentStudent();
+      if (!stu) { logout(); return ""; }
+      const navItems = [
+        { id: "myProfile", label: t("myProfile"), icon: "user" },
+        { id: "announcements", label: t("announcements"), icon: "megaphone" },
+        { id: "myResults", label: t("myResults"), icon: "graduation-cap" },
+        { id: "myPayments", label: t("myPayments"), icon: "wallet" },
+        { id: "messageLeader", label: t("messageLeader"), icon: "message-square" }
+      ];
+      if (!navItems.some((n) => n.id === state.activeTab)) state.activeTab = "myProfile";
+
+      return `
+        <header class="bg-white/95 backdrop-blur border-b border-slate-200 sticky top-0 z-30 no-print">
+          <div class="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              ${renderLogoMarkup("w-10 h-10")}
+              <div class="min-w-0">
+                <p class="font-extrabold text-slate-900 truncate">${esc(stu.name)}</p>
+                <p class="text-[11px] text-slate-500 truncate">${esc(stu.regNo)} &middot; ${esc(stu.course)}</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              ${cloudBadgeHtml()}
+              <button type="button" onclick="toggleLang()" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700">${state.lang === "sw" ? "SW | EN" : "EN | SW"}</button>
+              <button type="button" onclick="logout()" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold">
+                <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+                <span class="hidden sm:inline">${esc(t("logout"))}</span>
+              </button>
+            </div>
+          </div>
+          <div class="max-w-5xl mx-auto px-4 border-t border-slate-100 overflow-x-auto tab-scroll">
+            <nav class="flex items-center gap-1 py-2 min-w-max">
+              ${navItems.map((item) => `
+                <button type="button" onclick="setActiveTab('${item.id}')"
+                  class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition ${state.activeTab === item.id ? "bg-emerald-700 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100"}">
+                  <i data-lucide="${item.icon}" class="w-4 h-4"></i>
+                  <span>${esc(item.label)}</span>${item.id === "announcements" && state.announcements.length > 0 ? `<span class="ml-1 px-1.5 py-0.5 text-[10px] rounded-full bg-amber-500 text-white font-bold">${state.announcements.length}</span>` : ""}
+                </button>
+              `).join("")}
+            </nav>
+          </div>
+        </header>
+
+        <main class="max-w-5xl w-full mx-auto px-4 py-6 flex-1">
+          ${state.activeTab === "myProfile" ? renderStudentProfileTab(stu) : ""}
+          ${state.activeTab === "announcements" ? renderAnnouncementsBoard(false) : ""}
+          ${state.activeTab === "myResults" ? renderStudentResultsTab(stu) : ""}
+          ${state.activeTab === "myPayments" ? renderStudentPaymentsTab(stu) : ""}
+          ${state.activeTab === "messageLeader" ? renderStudentCommentsTab(stu) : ""}
+        </main>
+      `;
+    }
+
+    function renderStudentProfileTab(stu) {
+      return `
+        <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-4">
+              ${stu.photo
+                ? `<img src="${stu.photo}" class="w-20 h-20 rounded-2xl object-cover border border-slate-200" />`
+                : `<div class="w-20 h-20 rounded-2xl bg-emerald-100 text-emerald-800 font-bold text-2xl flex items-center justify-center">${esc((stu.name || "S").charAt(0))}</div>`}
+              <div>
+                <h2 class="text-lg font-extrabold text-slate-900">${esc(stu.name)}</h2>
+                <p class="text-xs text-slate-500">${esc(stu.regNo)} &middot; ${esc(stu.course)} (${esc(stu.year || "-")})</p>
+                <span class="inline-block mt-1 px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">${esc(normalizeSponsorship(stu.sponsorship))}</span>
+              </div>
+            </div>
+            <button type="button" onclick="openStudentCardModal('${stu.id}')" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold">${esc(t("printCard"))}</button>
+          </div>
+
+          ${state.announcements.length > 0 ? `
+            <div class="p-4 rounded-2xl bg-emerald-50/60 border border-emerald-200 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="font-bold text-emerald-950 text-xs flex items-center gap-1.5">
+                  <i data-lucide="megaphone" class="w-4 h-4 text-emerald-700"></i>
+                  <span>${esc(t("latestAnnouncements"))}</span>
+                </h3>
+                <button type="button" onclick="setActiveTab('announcements')" class="text-xs font-bold text-emerald-700 hover:underline">${esc(t("viewAllAnnouncements"))}</button>
+              </div>
+              ${renderLatestAnnouncementsPreview(2)}
+            </div>
+          ` : ""}
+
+          <form id="studentSelfEditForm" class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-slate-100 text-sm">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("origin"))}</label>
+              <input name="origin" value="${esc(stu.origin || "")}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("sponsorship"))}</label>
+              <select name="sponsorship" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+                ${SPONSORSHIPS.map((sp) => `<option value="${sp}" ${normalizeSponsorship(stu.sponsorship) === sp ? "selected" : ""}>${sp}</option>`).join("")}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("email"))}</label>
+              <input name="email" type="email" value="${esc(stu.email || "")}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("phone"))}</label>
+              <input name="phone" value="${esc(stu.phone || "")}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("kinPhone"))}</label>
+              <input name="kinPhone" value="${esc(stu.kinPhone || "")}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("passportPhoto"))}</label>
+              <input name="photo" type="file" accept="image/*" class="w-full text-xs" />
+            </div>
+            <div class="sm:col-span-2 flex justify-end">
+              <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold">${esc(t("save"))}</button>
+            </div>
+          </form>
+        </div>
+      `;
+    }
+
+    function renderStudentResultsTab(stu) {
+      const files = state.resultFiles.filter((f) => f.studentId === stu.id);
+      return `
+        <div class="space-y-5">
+          <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+            <h3 class="font-bold text-slate-900 text-sm mb-3">${esc(t("uploadResultFile"))}</h3>
+            <form id="studentUploadResultForm" class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("semester"))}</label>
+                <select name="semester" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white">
+                  ${SEMESTERS.map((sm) => `<option value="${sm}">${sm}</option>`).join("")}
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">PDF / JPG / PNG (Max 650KB)</label>
+                <input name="file" type="file" accept=".pdf,image/*" required class="w-full text-xs" />
+              </div>
+              <button type="submit" class="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold">${state.lang === "sw" ? "Pakia Matokeo" : "Upload File"}</button>
+            </form>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+              <h3 class="font-bold text-slate-900 text-sm mb-3">${esc(t("myResults"))} (GPA)</h3>
+              ${(stu.results || []).length === 0
+                ? `<p class="text-xs text-slate-500">${esc(t("noData"))}</p>`
+                : `<div class="space-y-2">
+                    ${stu.results.map((r) => `
+                      <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                        <p class="font-bold text-slate-900">${esc(r.semester)}</p>
+                        <p class="text-slate-600">GPA: <strong class="text-emerald-700">${esc(r.gpa)}</strong> ${r.notes ? `&middot; ${esc(r.notes)}` : ""}</p>
+                      </div>
+                    `).join("")}
+                  </div>`}
+            </div>
+
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+              <h3 class="font-bold text-slate-900 text-sm mb-3">${state.lang === "sw" ? "Faili Zangu Zilizopakiwa" : "My Uploaded Files"} (${files.length})</h3>
+              ${files.length === 0
+                ? `<p class="text-xs text-slate-500">${esc(t("noData"))}</p>`
+                : `<div class="space-y-2">
+                    ${files.map((f) => `
+                      <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2 text-xs">
+                        <div class="min-w-0">
+                          <p class="font-bold text-slate-900 truncate">${esc(f.semester)} — ${esc(f.fileName)}</p>
+                          <p class="text-slate-500">${fmtDate(f.uploadedAt)}</p>
+                        </div>
+                        <div class="flex items-center gap-1 shrink-0">
+                          <button type="button" onclick="viewResultFileModal('${f.id}')" class="px-2.5 py-1 rounded-lg bg-sky-100 text-sky-800 font-bold">${esc(t("view"))}</button>
+                          <button type="button" onclick="dbDelete('zansasua_result_files', '${f.id}')" class="px-2 py-1 rounded-lg bg-rose-100 text-rose-700 font-bold">&times;</button>
+                        </div>
+                      </div>
+                    `).join("")}
+                  </div>`}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderStudentPaymentsTab(stu) {
+      const payments = stu.payments || [];
+      return `
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+            <h3 class="font-bold text-slate-900 text-sm">${esc(t("contributionFee"))}</h3>
+            <button type="button" onclick="openStudentCardModal('${stu.id}')" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold">${esc(t("printCard"))}</button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                <tr>
+                  <th class="px-4 py-3 font-bold">${esc(t("semester"))}</th>
+                  <th class="px-4 py-3 font-bold">${esc(t("feeAmount"))}</th>
+                  <th class="px-4 py-3 font-bold">${esc(t("amountPaid"))}</th>
+                  <th class="px-4 py-3 font-bold">${esc(t("balance"))}</th>
+                  <th class="px-4 py-3 font-bold">${esc(t("receiptNo"))}</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${payments.length === 0
+                  ? `<tr><td colspan="5" class="px-4 py-6 text-center text-slate-500">${esc(t("noData"))}</td></tr>`
+                  : payments.map((p) => {
+                    const bal = Math.max(0, (Number(p.fee) || 0) - (Number(p.paid) || 0));
+                    return `
+                      <tr>
+                        <td class="px-4 py-3 font-semibold">${esc(p.semester)}</td>
+                        <td class="px-4 py-3">TZS ${fmtMoney(p.fee)}</td>
+                        <td class="px-4 py-3 font-bold text-emerald-700">TZS ${fmtMoney(p.paid)}</td>
+                        <td class="px-4 py-3 font-bold ${bal > 0 ? "text-rose-600" : "text-slate-500"}">TZS ${fmtMoney(bal)}</td>
+                        <td class="px-4 py-3 font-mono">${esc(p.receipt || "-")}</td>
+                      </tr>
+                    `;
+                  }).join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderStudentCommentsTab(stu) {
+      const myComments = state.comments.filter((c) => c.studentId === stu.id);
+      return `
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+            <h3 class="font-bold text-slate-900 text-sm mb-3">${esc(t("messageLeader"))}</h3>
+            <form id="studentCommentForm" class="space-y-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("selectLeader"))}</label>
+                <select name="targetLeader" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+                  ${state.admins.filter((a) => a.active).map((a) => `<option value="${a.username}">${esc(a.name)} — ${esc(state.lang === "sw" ? a.titleSw : a.titleEn)}</option>`).join("")}
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("subject"))}</label>
+                <input name="subject" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("message"))}</label>
+                <textarea name="message" rows="4" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"></textarea>
+              </div>
+              <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                <input name="anonymous" type="checkbox" class="rounded border-slate-300 text-emerald-700" />
+                <span>${esc(t("hideIdentity"))}</span>
+              </label>
+              <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-sm">${esc(t("sendMessage"))}</button>
+            </form>
+          </div>
+
+          <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-3">
+            <h3 class="font-bold text-slate-900 text-sm">${state.lang === "sw" ? "Maoni Niliyotuma na Majibu" : "My Sent Comments & Replies"} (${myComments.length})</h3>
+            ${myComments.length === 0
+              ? `<p class="text-xs text-slate-500">${esc(t("noData"))}</p>`
+              : myComments.map((c) => `
+                <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold">@${esc(c.targetLeader)}</span>
+                    <span class="text-slate-400">${fmtDate(c.createdAt)}</span>
+                  </div>
+                  <p class="font-bold text-slate-900">${esc(c.subject)} ${c.anonymous ? `<span class="text-amber-700">(${esc(t("anonymousLabel"))})</span>` : ""}</p>
+                  <p class="text-slate-700">${esc(c.message)}</p>
+                  ${(c.replies || []).length > 0 ? `
+                    <div class="pl-3 border-l-2 border-emerald-500 space-y-1.5 pt-1">
+                      ${c.replies.map((r) => `
+                        <div class="bg-white p-2 rounded-lg border border-emerald-100">
+                          <p class="font-bold text-emerald-800">${esc(r.leaderName)} &middot; <span class="font-normal text-slate-400">${fmtDate(r.createdAt)}</span></p>
+                          <p class="text-slate-700 mt-0.5">${esc(r.text)}</p>
+                        </div>
+                      `).join("")}
+                    </div>
+                  ` : `<p class="text-[11px] text-slate-400 italic">${state.lang === "sw" ? "Inasubiri jibu la kiongozi..." : "Awaiting leader reply..."}</p>`}
+                </div>
+              `).join("")}
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 17. EVENT BINDINGS AFTER EACH RENDER
+    // =========================================================================
+    function attachDynamicListeners() {
+      const adminForm = document.getElementById("adminLoginForm");
+      if (adminForm) {
+        adminForm.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const u = e.target.username.value.trim().toLowerCase();
+          const p = e.target.password.value;
+          const rem = e.target.remember.checked;
+          const admin = state.admins.find((a) => a.username.toLowerCase() === u && a.password === p);
+          if (!admin) {
+            showToast(state.lang === "sw" ? "Username au password si sahihi." : "Invalid username or password.", "error");
+            return;
+          }
+          if (!admin.active) {
+            showToast(state.lang === "sw" ? "Akaunti hii imesitishwa." : "This account is disabled.", "error");
+            return;
+          }
+          if (rem) lsSet(LS_KEYS.rememberAdmin, { username: admin.username, password: p, remember: true });
+          else lsDel(LS_KEYS.rememberAdmin);
+
+          state.session = { type: "admin", id: admin.id, username: admin.username };
+          lsSet(LS_KEYS.session, state.session);
+          state.activeTab = "dashboard";
+          if (firebaseReady && db) {
+            db.collection("zansasua_meta").doc("visits").set({ adminLogins: firebase.firestore.FieldValue.increment(1) }, { merge: true }).catch(() => {});
+          } else {
+            state.visits.adminLogins = (state.visits.adminLogins || 0) + 1;
+            saveLocalCache();
+          }
+          await recordActivity("Auth", "Admin Login", `@${admin.username}`);
+          render();
+        });
+      }
+
+      const stuForm = document.getElementById("studentLoginForm");
+      if (stuForm) {
+        stuForm.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const ident = e.target.username.value.trim().toLowerCase();
+          const p = e.target.password.value;
+          const rem = e.target.remember.checked;
+          const stu = state.students.find((s) =>
+            ((s.username || "").toLowerCase() === ident || (s.regNo || "").toLowerCase() === ident) && s.password === p
+          );
+          if (!stu) {
+            showToast(state.lang === "sw" ? "Taarifa za kuingia si sahihi." : "Invalid credentials.", "error");
+            return;
+          }
+          if (stu.status === "pending") {
+            showToast(state.lang === "sw" ? "Akaunti yako bado inasubiri idhini ya Chairman, Finance, au Katibu." : "Your account is still pending approval by Chairman, Finance, or Secretary.", "warn");
+            return;
+          }
+          if (stu.status === "rejected") {
+            showToast(state.lang === "sw" ? "Ombi lako la usajili lilikataliwa. Wasiliana na uongozi." : "Your registration was rejected. Contact leadership.", "error");
+            return;
+          }
+          if (rem) lsSet(LS_KEYS.rememberStudent, { username: e.target.username.value.trim(), password: p, remember: true });
+          else lsDel(LS_KEYS.rememberStudent);
+
+          state.session = { type: "student", id: stu.id, username: stu.username };
+          lsSet(LS_KEYS.session, state.session);
+          state.activeTab = "myProfile";
+          if (firebaseReady && db) {
+            db.collection("zansasua_meta").doc("visits").set({ studentLogins: firebase.firestore.FieldValue.increment(1) }, { merge: true }).catch(() => {});
+          } else {
+            state.visits.studentLogins = (state.visits.studentLogins || 0) + 1;
+            saveLocalCache();
+          }
+          render();
+        });
+      }
+
+      const regForm = document.getElementById("studentRegForm");
+      if (regForm) {
+        regForm.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const fd = new FormData(e.target);
+          const uname = fd.get("username").trim();
+          const regNo = fd.get("regNo").trim();
+          if (state.students.some((s) => (s.username || "").toLowerCase() === uname.toLowerCase() || (s.regNo || "").toLowerCase() === regNo.toLowerCase())) {
+            showToast(state.lang === "sw" ? "Username au Namba ya Usajili tayari imetumika." : "Username or Registration Number already exists.", "error");
+            return;
+          }
+          let photo = "";
+          const file = fd.get("photo");
+          if (file && file.size > 0) {
+            try { photo = await compressImageFile(file, 260, 0.72); } catch {}
+          }
+          const rec = {
+            id: uid("stu"),
+            name: fd.get("name").trim(),
+            regNo,
+            gender: fd.get("gender"),
+            origin: fd.get("origin").trim(),
+            course: fd.get("course").trim(),
+            year: fd.get("year"),
+            sponsorship: normalizeSponsorship(fd.get("sponsorship")),
+            email: fd.get("email").trim(),
+            phone: fd.get("phone").trim(),
+            kinPhone: fd.get("kinPhone").trim(),
+            username: uname,
+            password: fd.get("password").trim(),
+            photo,
+            status: "pending",
+            results: [],
+            payments: [],
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString()
+          };
+          await dbSave("zansasua_students", rec.id, rec);
+          state.authTab = "student";
+          showToast(state.lang === "sw" ? "Usajili umetumwa! Subiri idhini ya Chairman, Finance, au Katibu." : "Registration submitted! Awaiting approval by Chairman, Finance, or Secretary.", "success");
+          render();
+        });
+      }
+
+      const passForm = document.getElementById("changeAdminPassForm");
+      if (passForm) {
+        passForm.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const me = getCurrentAdmin();
+          const np = e.target.newPass.value.trim();
+          await dbSave("zansasua_admins", me.id, { ...me, password: np });
+          await recordActivity("Security", "Changed Own Password", `@${me.username}`);
+          e.target.reset();
+          showToast(state.lang === "sw" ? "Password imebadilishwa!" : "Password updated!", "success");
+        });
+      }
+
+      const logoInput = document.getElementById("logoUploadInput");
+      if (logoInput) {
+        logoInput.addEventListener("change", async (e) => {
+          const f = e.target.files[0];
+          if (!f) return;
+          try {
+            const dataUrl = await compressImageFile(f, 240, 0.82);
+            await dbSaveMeta("settings", { logoDataUrl: dataUrl });
+            await recordActivity("Controls", "Updated ZANSASUA Logo", "Synced to Cloud");
+            showToast(state.lang === "sw" ? "Nembo imesasishwa kwenye simu zote!" : "Logo updated across all devices!", "success");
+          } catch {
+            showToast("Failed to process image.", "error");
+          }
+        });
+      }
+
+      const selfEdit = document.getElementById("studentSelfEditForm");
+      if (selfEdit) {
+        selfEdit.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const stu = getCurrentStudent();
+          const fd = new FormData(e.target);
+          let photo = stu.photo || "";
+          const file = fd.get("photo");
+          if (file && file.size > 0) {
+            try { photo = await compressImageFile(file, 260, 0.72); } catch {}
+          }
+          await dbSave("zansasua_students", stu.id, {
+            ...stu,
+            origin: fd.get("origin").trim(),
+            sponsorship: normalizeSponsorship(fd.get("sponsorship")),
+            email: fd.get("email").trim(),
+            phone: fd.get("phone").trim(),
+            kinPhone: fd.get("kinPhone").trim(),
+            photo,
+            updatedAt: new Date().toISOString()
+          });
+          showToast(state.lang === "sw" ? "Taarifa zako zimehifadhiwa!" : "Profile updated!", "success");
+        });
+      }
+
+      const uploadRes = document.getElementById("studentUploadResultForm");
+      if (uploadRes) {
+        uploadRes.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const stu = getCurrentStudent();
+          const fd = new FormData(e.target);
+          const file = fd.get("file");
+          if (!file) return;
+          let dataUrl = "";
+          if (file.type.startsWith("image/")) {
+            dataUrl = await compressImageFile(file, 1000, 0.75);
+          } else {
+            if (file.size > 680 * 1024) {
+              showToast(state.lang === "sw" ? "PDF ni kubwa sana (kiwango cha juu 650KB). Ipunguze ukubwa." : "PDF is too large (max 650KB). Please compress it.", "error");
+              return;
+            }
+            dataUrl = await readFileAsDataUrl(file);
+          }
+          const rec = {
+            id: uid("rfile"),
+            studentId: stu.id,
+            studentName: stu.name,
+            regNo: stu.regNo,
+            semester: fd.get("semester"),
+            fileName: file.name,
+            fileType: file.type,
+            dataUrl,
+            uploadedAt: new Date().toISOString()
+          };
+          await dbSave("zansasua_result_files", rec.id, rec);
+          showToast(state.lang === "sw" ? "Faili la matokeo limepakiwa!" : "Result file uploaded!", "success");
+        });
+      }
+
+      const commentForm = document.getElementById("studentCommentForm");
+      if (commentForm) {
+        commentForm.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const stu = getCurrentStudent();
+          const fd = new FormData(e.target);
+          const rec = {
+            id: uid("cmt"),
+            studentId: stu.id,
+            studentName: stu.name,
+            regNo: stu.regNo,
+            targetLeader: fd.get("targetLeader"),
+            subject: fd.get("subject").trim(),
+            message: fd.get("message").trim(),
+            anonymous: e.target.anonymous.checked,
+            replies: [],
+            createdAt: new Date().toISOString()
+          };
+          await dbSave("zansasua_comments", rec.id, rec);
+          e.target.reset();
+          showToast(state.lang === "sw" ? "Maoni yako yametumwa!" : "Comment sent!", "success");
+        });
+      }
+    }
+
+    // =========================================================================
+    // 18. MAIN RENDER & BOOTSTRAP
+    // =========================================================================
+    function render() {
+      const root = document.getElementById("app");
+      if (!state.session) {
+        root.innerHTML = renderAuthScreen();
+      } else if (state.session.type === "admin") {
+        root.innerHTML = renderAdminPortal();
+      } else {
+        root.innerHTML = renderStudentPortal();
+      }
+      attachDynamicListeners();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    updateWatermark();
+    render();
+    initFirebase();
+  </script>
+</body>
+</html>
