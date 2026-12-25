@@ -47,8 +47,24 @@
     }
     @media print {
       .no-print { display: none !important; }
-      body { background: #fff !important; }
-      .print-card { box-shadow: none !important; border: 1px solid #cbd5e1 !important; }
+      body { background: #fff !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+      .print-card { box-shadow: none !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+      .id-card-print { max-width: 340px !important; margin: 0 auto !important; page-break-inside: avoid; }
+    }
+    .id-watermark {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0.08;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .id-watermark img, .id-watermark svg {
+      width: 155px;
+      height: 155px;
+      object-fit: contain;
     }
   </style>
 </head>
@@ -159,6 +175,42 @@
         uploadedFiles: "Faili Zilizopakiwa",
         addGpa: "Ongeza GPA",
         resultsSummary: "Orodha ya Matokeo ya Wanafunzi",
+        studyStatus: "Hali ya Masomo",
+        continuing: "Anaendelea na Masomo",
+        graduated: "Amemaliza Masomo",
+        healthIssue: "Tatizo la Kiafya (kama lipo)",
+        healthIssuePlaceholder: "Andika tatizo la kiafya kama lipo (au acha wazi)",
+        insuranceType: "Aina ya Bima ya Afya",
+        insuranceNone: "Hakuna Bima",
+        studentEditSettingTitle: "Marekebisho ya Taarifa za Wanafunzi",
+        allowStudentEditLabel: "Ruhusu Wanafunzi Kurekebisha Taarifa Zao",
+        studentEditLockedMsg: "Marekebisho ya taarifa yamefungwa na uongozi kwa sasa. Wasiliana na kiongozi ukihitaji kubadili taarifa zako.",
+        studentEditOpenMsg: "Unaweza kurekebisha taarifa zako na kuzihifadhi.",
+        financeLedgerTitle: "Muhtasari wa Fedha (Makusanyo na Matumizi)",
+        collections: "Makusanyo",
+        expenses: "Matumizi",
+        remainingBalance: "Hela Zilizobakia",
+        addCollection: "Weka Makusanyo",
+        addExpense: "Weka Matumizi",
+        fromContributions: "kutoka michango ya wanafunzi",
+        manualCollections: "Makusanyo ya Ziada",
+        entryTitle: "Maelezo / Chanzo",
+        entryAmount: "Kiasi (TZS)",
+        entryNotes: "Maelezo ya Ziada (hiari)",
+        financeLedgerOnlyNote: "Makusanyo na matumizi yanajazwa na Finance pekee. Viongozi wote wanaona muhtasari huu.",
+        printReceipt: "Chapisha Risiti",
+        officialReceipt: "RISITI RASMI YA MALIPO",
+        expenseVoucher: "HATI YA MATUMIZI",
+        collectionReceipt: "RISITI YA MAKUSANYO",
+        recordedBy: "Imerekodiwa na",
+        signature: "Sahihi / Muhuri",
+        receiptCol: "Risiti",
+        printIdCard: "Chapisha Kitambulisho (ID)",
+        studentIdTitle: "KITAMBULISHO CHA MWANACHAMA",
+        studentSignature: "Sahihi ya Mwanafunzi",
+        enableNotifications: "Washa Arifa za Matangazo",
+        notificationsEnabled: "Arifa Zimewashwa",
+        newAnnouncementAlert: "Tangazo Jipya",
         activityLog: "Kumbukumbu",
         controls: "Udhibiti",
         myProfile: "Taarifa Zangu",
@@ -272,6 +324,42 @@
         uploadedFiles: "Uploaded Files",
         addGpa: "Add GPA",
         resultsSummary: "Student Results List",
+        studyStatus: "Study Status",
+        continuing: "Continuing Studies",
+        graduated: "Graduated",
+        healthIssue: "Health Issue (if any)",
+        healthIssuePlaceholder: "Describe any health issue (or leave blank)",
+        insuranceType: "Health Insurance Type",
+        insuranceNone: "None",
+        studentEditSettingTitle: "Student Profile Editing Control",
+        allowStudentEditLabel: "Allow Students to Edit Their Profiles",
+        studentEditLockedMsg: "Profile editing is currently locked by leadership. Contact an administrator if you need changes.",
+        studentEditOpenMsg: "You can update and save your profile details.",
+        financeLedgerTitle: "Finance Summary (Collections & Expenses)",
+        collections: "Collections",
+        expenses: "Expenses",
+        remainingBalance: "Remaining Balance",
+        addCollection: "Add Collection",
+        addExpense: "Add Expense",
+        fromContributions: "from student contributions",
+        manualCollections: "Additional Collections",
+        entryTitle: "Title / Source",
+        entryAmount: "Amount (TZS)",
+        entryNotes: "Notes (optional)",
+        financeLedgerOnlyNote: "Only Finance can record collections and expenses. All leaders can view this summary.",
+        printReceipt: "Print Receipt",
+        officialReceipt: "OFFICIAL PAYMENT RECEIPT",
+        expenseVoucher: "EXPENSE VOUCHER",
+        collectionReceipt: "COLLECTION RECEIPT",
+        recordedBy: "Recorded by",
+        signature: "Signature / Stamp",
+        receiptCol: "Receipt",
+        printIdCard: "Print ID Card",
+        studentIdTitle: "STUDENT MEMBER ID CARD",
+        studentSignature: "Student's Signature",
+        enableNotifications: "Enable Notifications",
+        notificationsEnabled: "Notifications On",
+        newAnnouncementAlert: "New Announcement",
         activityLog: "Activity Log",
         controls: "System Controls",
         myProfile: "My Profile",
@@ -362,12 +450,17 @@
     const FINANCE_EDITORS = new Set(["admin", "chairman", "mlezi", "finance"]);
     const LOG_AND_ALL_COMMENT_VIEWERS = new Set(["admin", "chairman", "mlezi"]);
     const APPROVAL_ROLES = new Set(["chairman", "finance", "katibu"]);
+    const RESULT_VIEWERS = new Set(["education", "chairman", "deputy_chairman", "katibu", "mlezi"]);
+    const HEALTH_VIEWERS = new Set(["health", "admin", "chairman", "mlezi"]);
+    const STUDY_STATUSES = ["continuing", "graduated"];
+    const INSURANCE_TYPES = ["NHIF", "ZHIF", "None"];
 
-    const SPONSORSHIPS = ["Binafsi", "HELSB", "ZHELB", "Top up"];
+    const SPONSORSHIPS = ["Binafsi", "HESLB", "ZHELB", "Top up"];
 
     function normalizeSponsorship(val) {
       const v = String(val || "Binafsi").trim();
-      if (v.toUpperCase() === "HELB") return "HELSB";
+      const up = v.toUpperCase();
+      if (up === "HELB" || up === "HELSB") return "HESLB";
       return v || "Binafsi";
     }
     const SEMESTERS = [
@@ -422,7 +515,10 @@
       admins: [...DEFAULT_ADMINS],
       comments: [],
       announcements: [],
+      financeEntries: [],
       logs: [],
+      annInitialized: false,
+      seenAnnIds: new Set(),
       resets: [],
       settings: { allowStudentEdit: true, logoDataUrl: "" },
       visits: { total: 1, adminLogins: 0, studentLogins: 0 },
@@ -450,6 +546,7 @@
       if (Array.isArray(cached.admins) && cached.admins.length) state.admins = cached.admins;
       if (Array.isArray(cached.comments)) state.comments = cached.comments;
       if (Array.isArray(cached.announcements)) state.announcements = cached.announcements;
+      if (Array.isArray(cached.financeEntries)) state.financeEntries = cached.financeEntries;
       if (Array.isArray(cached.logs)) state.logs = cached.logs;
       if (Array.isArray(cached.resets)) state.resets = cached.resets;
       if (cached.settings) state.settings = { ...state.settings, ...cached.settings };
@@ -463,6 +560,7 @@
         admins: state.admins,
         comments: state.comments,
         announcements: state.announcements,
+        financeEntries: state.financeEntries,
         logs: state.logs.slice(0, 200),
         resets: state.resets,
         settings: state.settings,
@@ -610,12 +708,31 @@
       }, handleSnapErr);
 
       db.collection("zansasua_announcements").onSnapshot((snap) => {
-        state.announcements = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+        const incoming = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
           .sort((a, b) => {
             const pinDiff = (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0);
             if (pinDiff !== 0) return pinDiff;
             return (b.createdAt || "").localeCompare(a.createdAt || "");
           });
+        if (state.annInitialized) {
+          const myUser = state.session ? state.session.username : "";
+          incoming.forEach((ann) => {
+            if (!state.seenAnnIds.has(ann.id) && ann.authorUsername !== myUser) {
+              notifyNewAnnouncement(ann);
+            }
+          });
+        } else {
+          state.annInitialized = true;
+        }
+        incoming.forEach((ann) => state.seenAnnIds.add(ann.id));
+        state.announcements = incoming;
+        saveLocalCache();
+        render();
+      }, handleSnapErr);
+
+      db.collection("zansasua_finance").onSnapshot((snap) => {
+        state.financeEntries = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+          .sort((a, b) => (b.date || b.createdAt || "").localeCompare(a.date || a.createdAt || ""));
         saveLocalCache();
         render();
       }, handleSnapErr);
@@ -666,6 +783,7 @@
         zansasua_admins: "admins",
         zansasua_comments: "comments",
         zansasua_announcements: "announcements",
+        zansasua_finance: "financeEntries",
         zansasua_logs: "logs",
         zansasua_resets: "resets"
       };
@@ -693,6 +811,7 @@
         zansasua_admins: "admins",
         zansasua_comments: "comments",
         zansasua_announcements: "announcements",
+        zansasua_finance: "financeEntries",
         zansasua_logs: "logs",
         zansasua_resets: "resets"
       };
@@ -773,6 +892,11 @@
       return a ? FINANCE_EDITORS.has(a.username) : false;
     }
 
+    function canEditFinanceLedger() {
+      const a = getCurrentAdmin();
+      return a ? a.username === "finance" : false;
+    }
+
     function canViewLogsAndAllComments() {
       const a = getCurrentAdmin();
       return a ? LOG_AND_ALL_COMMENT_VIEWERS.has(a.username) : false;
@@ -781,6 +905,89 @@
     function canApproveRegistrations() {
       const a = getCurrentAdmin();
       return a ? APPROVAL_ROLES.has(a.username) : false;
+    }
+
+    function canViewResults() {
+      if (!state.session) return false;
+      if (state.session.type === "student") return true;
+      const a = getCurrentAdmin();
+      return a ? RESULT_VIEWERS.has(a.username) : false;
+    }
+
+    function canViewHealthInfo() {
+      if (!state.session) return false;
+      if (state.session.type === "student") return true;
+      const a = getCurrentAdmin();
+      return a ? HEALTH_VIEWERS.has(a.username) : false;
+    }
+
+    function canToggleStudentEdit() {
+      const a = getCurrentAdmin();
+      return a ? LOG_AND_ALL_COMMENT_VIEWERS.has(a.username) : false;
+    }
+
+    function getLastSeenAnnKey() {
+      if (!state.session) return "zansasua_last_seen_ann_guest";
+      return `zansasua_last_seen_ann_${state.session.type}_${state.session.username}`;
+    }
+
+    function getUnreadAnnouncementsCount() {
+      const lastSeen = lsGet(getLastSeenAnnKey(), "");
+      if (!lastSeen) return state.announcements.length;
+      return state.announcements.filter((a) => (a.createdAt || "") > lastSeen).length;
+    }
+
+    function markAnnouncementsRead() {
+      if (!state.session) return;
+      const latest = state.announcements.reduce((max, a) => {
+        const ts = a.createdAt || "";
+        return ts > max ? ts : max;
+      }, new Date().toISOString());
+      lsSet(getLastSeenAnnKey(), latest);
+    }
+
+    function notifyNewAnnouncement(ann) {
+      const label = `${t("newAnnouncementAlert")}: ${ann.title}`;
+      showToast(label, ann.priority === "urgent" ? "error" : "info");
+      if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+        try {
+          new Notification(label, {
+            body: (ann.message || "").slice(0, 140),
+            icon: state.settings.logoDataUrl || undefined,
+            tag: `zansasua-ann-${ann.id}`
+          });
+        } catch {}
+      }
+    }
+
+    async function requestBrowserNotifications() {
+      if (typeof Notification === "undefined") {
+        showToast(state.lang === "sw" ? "Kivinjari hiki hakiruhusu arifa za mfumo." : "This browser does not support notifications.", "warn");
+        return;
+      }
+      try {
+        const perm = await Notification.requestPermission();
+        if (perm === "granted") {
+          showToast(state.lang === "sw" ? "Arifa za matangazo zimewashwa!" : "Announcement notifications enabled!", "success");
+        } else {
+          showToast(state.lang === "sw" ? "Ruhusa ya arifa imekataliwa kwenye kivinjari." : "Notification permission denied.", "warn");
+        }
+        render();
+      } catch {}
+    }
+
+    function notificationsButtonHtml() {
+      if (typeof Notification === "undefined") return "";
+      if (Notification.permission === "granted") {
+        return `<span class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold">
+          <i data-lucide="bell-ring" class="w-4 h-4"></i>
+          <span>${esc(t("notificationsEnabled"))}</span>
+        </span>`;
+      }
+      return `<button type="button" onclick="requestBrowserNotifications()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 text-xs font-bold">
+        <i data-lucide="bell" class="w-4 h-4"></i>
+        <span>${esc(t("enableNotifications"))}</span>
+      </button>`;
     }
 
     function compressImageFile(file, maxDim = 320, quality = 0.72) {
@@ -1021,7 +1228,7 @@ service cloud.firestore {
           </div>
 
           <footer class="text-center text-xs text-slate-500 pb-2">
-            &copy; ${new Date().getFullYear()} ZANSASUA &middot; Firebase Cloud Edition v2.0
+            &copy; ${new Date().getFullYear()} ZANSASUA &middot; Firebase Cloud Edition v3.0
           </footer>
         </div>
       `;
@@ -1092,6 +1299,27 @@ service cloud.firestore {
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("kinPhone"))} *</label>
             <input name="kinPhone" required placeholder="07..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("studyStatus"))} *</label>
+              <select name="studyStatus" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+                <option value="continuing">${esc(t("continuing"))}</option>
+                <option value="graduated">${esc(t("graduated"))}</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("insuranceType"))} *</label>
+              <select name="insuranceType" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+                <option value="NHIF">NHIF</option>
+                <option value="ZHIF">ZHIF</option>
+                <option value="None">${esc(t("insuranceNone"))}</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("healthIssue"))}</label>
+            <input name="healthIssue" placeholder="${esc(t("healthIssuePlaceholder"))}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
@@ -1172,12 +1400,16 @@ service cloud.firestore {
 
       const navItems = [
         { id: "dashboard", label: t("dashboard"), icon: "layout-dashboard" },
-        { id: "students", label: t("students"), icon: "users" },
-        { id: "results", label: t("results"), icon: "graduation-cap" },
+        { id: "students", label: t("students"), icon: "users" }
+      ];
+      if (canViewResults()) {
+        navItems.push({ id: "results", label: t("results"), icon: "graduation-cap" });
+      }
+      navItems.push(
         { id: "payments", label: t("payments"), icon: "wallet" },
         { id: "comments", label: t("comments"), icon: "message-square" },
         { id: "announcements", label: t("announcements"), icon: "megaphone" }
-      ];
+      );
       if (canViewLogsAndAllComments()) {
         navItems.push({ id: "activityLog", label: t("activityLog"), icon: "shield-check" });
       }
@@ -1218,8 +1450,8 @@ service cloud.firestore {
               ${navItems.map((item) => {
                 const badge = item.id === "students" && (pendingCount + pendingResets) > 0
                   ? `<span class="ml-1 px-1.5 py-0.5 text-[10px] rounded-full bg-amber-500 text-white font-bold">${pendingCount + pendingResets}</span>`
-                  : (item.id === "announcements" && state.announcements.length > 0
-                    ? `<span class="ml-1 px-1.5 py-0.5 text-[10px] rounded-full bg-sky-500 text-white font-bold">${state.announcements.length}</span>`
+                  : (item.id === "announcements" && getUnreadAnnouncementsCount() > 0
+                    ? `<span class="ml-1 px-1.5 py-0.5 text-[10px] rounded-full bg-rose-600 text-white font-bold animate-pulse">${getUnreadAnnouncementsCount()}</span>`
                     : "");
                 return `
                   <button type="button" onclick="setActiveTab('${item.id}')"
@@ -1236,7 +1468,7 @@ service cloud.firestore {
         <main class="max-w-7xl w-full mx-auto px-4 py-6 flex-1">
           ${state.activeTab === "dashboard" ? renderAdminDashboard() : ""}
           ${state.activeTab === "students" ? renderAdminStudents() : ""}
-          ${state.activeTab === "results" ? renderAdminResults() : ""}
+          ${state.activeTab === "results" && canViewResults() ? renderAdminResults() : ""}
           ${state.activeTab === "payments" ? renderAdminPayments() : ""}
           ${state.activeTab === "comments" ? renderAdminComments() : ""}
           ${state.activeTab === "announcements" ? renderAnnouncementsBoard(true) : ""}
@@ -1248,6 +1480,7 @@ service cloud.firestore {
 
     function setActiveTab(tab) {
       state.activeTab = tab;
+      if (tab === "announcements") markAnnouncementsRead();
       render();
     }
 
@@ -1492,7 +1725,9 @@ service cloud.firestore {
                         <td class="px-4 py-3 font-mono font-semibold text-slate-700">${esc(s.regNo)}</td>
                         <td class="px-4 py-3">
                           <p class="font-semibold text-slate-800">${esc(s.course)}</p>
-                          <p class="text-[11px] text-slate-500">${esc(s.year || "-")}</p>
+                          <p class="text-[11px] text-slate-500">${esc(s.year || "-")} &middot; <span class="font-semibold ${s.studyStatus === "graduated" ? "text-sky-700" : "text-emerald-700"}">${esc(t(s.studyStatus || "continuing"))}</span></p>
+                          ${s.insuranceType && s.insuranceType !== "None" ? `<p class="text-[10px] text-slate-500">${esc(t("insuranceType"))}: <strong>${esc(s.insuranceType)}</strong></p>` : ""}
+                          ${canViewHealthInfo() && s.healthIssue ? `<p class="text-[10px] text-rose-700 font-semibold">${esc(s.healthIssue)}</p>` : ""}
                         </td>
                         <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-semibold">${esc(normalizeSponsorship(s.sponsorship))}</span></td>
                         <td class="px-4 py-3">
@@ -1506,6 +1741,7 @@ service cloud.firestore {
                         </td>
                         <td class="px-4 py-3">
                           <div class="flex items-center justify-end gap-1">
+                            <button type="button" onclick="openStudentIdCardModal('${s.id}')" title="${esc(t("printIdCard"))}" class="p-1.5 rounded-lg hover:bg-emerald-100 text-emerald-700"><i data-lucide="badge-check" class="w-4 h-4"></i></button>
                             <button type="button" onclick="openStudentCardModal('${s.id}')" title="${esc(t("printCard"))}" class="p-1.5 rounded-lg hover:bg-slate-200 text-slate-700"><i data-lucide="id-card" class="w-4 h-4"></i></button>
                             <button type="button" onclick="openStudentFormModal('${s.id}')" title="${esc(t("edit"))}" class="p-1.5 rounded-lg hover:bg-sky-100 text-sky-700"><i data-lucide="pencil" class="w-4 h-4"></i></button>
                             <button type="button" onclick="openResetPasswordModal('${s.id}')" title="${esc(t("resetPassword"))}" class="p-1.5 rounded-lg hover:bg-amber-100 text-amber-700"><i data-lucide="key-round" class="w-4 h-4"></i></button>
@@ -1600,6 +1836,27 @@ service cloud.firestore {
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("studyStatus"))}</label>
+              <select name="studyStatus" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+                <option value="continuing" ${(stu?.studyStatus || "continuing") === "continuing" ? "selected" : ""}>${esc(t("continuing"))}</option>
+                <option value="graduated" ${stu?.studyStatus === "graduated" ? "selected" : ""}>${esc(t("graduated"))}</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("insuranceType"))}</label>
+              <select name="insuranceType" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+                <option value="NHIF" ${(stu?.insuranceType || "NHIF") === "NHIF" ? "selected" : ""}>NHIF</option>
+                <option value="ZHIF" ${stu?.insuranceType === "ZHIF" ? "selected" : ""}>ZHIF</option>
+                <option value="None" ${stu?.insuranceType === "None" ? "selected" : ""}>${esc(t("insuranceNone"))}</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("healthIssue"))}</label>
+            <input name="healthIssue" value="${esc(stu?.healthIssue || "")}" placeholder="${esc(t("healthIssuePlaceholder"))}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
               <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("username"))} *</label>
               <input name="username" required value="${esc(stu?.username || "")}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
             </div>
@@ -1637,6 +1894,9 @@ service cloud.firestore {
           email: fd.get("email").trim(),
           phone: fd.get("phone").trim(),
           kinPhone: fd.get("kinPhone").trim(),
+          studyStatus: fd.get("studyStatus") || "continuing",
+          insuranceType: fd.get("insuranceType") || "NHIF",
+          healthIssue: (fd.get("healthIssue") || "").trim(),
           username: fd.get("username").trim(),
           password: fd.get("password").trim(),
           photo,
@@ -1723,6 +1983,9 @@ service cloud.firestore {
               <p><strong>${esc(t("regNo"))}:</strong> ${esc(s.regNo)}</p>
               <p><strong>${esc(t("course"))}:</strong> ${esc(s.course)} (${esc(s.year || "-")})</p>
               <p><strong>${esc(t("sponsorship"))}:</strong> ${esc(normalizeSponsorship(s.sponsorship))}</p>
+              <p><strong>${esc(t("studyStatus"))}:</strong> ${esc(t(s.studyStatus || "continuing"))}</p>
+              <p><strong>${esc(t("insuranceType"))}:</strong> ${esc(s.insuranceType === "None" ? t("insuranceNone") : (s.insuranceType || "-"))}</p>
+              ${canViewHealthInfo() && s.healthIssue ? `<p><strong>${esc(t("healthIssue"))}:</strong> ${esc(s.healthIssue)}</p>` : ""}
               <p><strong>${esc(t("origin"))}:</strong> ${esc(s.origin || "-")}</p>
               <p><strong>${esc(t("email"))}:</strong> ${esc(s.email || "-")}</p>
               <p><strong>${esc(t("phone"))}:</strong> ${esc(s.phone || "-")} | <strong>Kin:</strong> ${esc(s.kinPhone || "-")}</p>
@@ -1732,7 +1995,7 @@ service cloud.firestore {
             <p class="font-bold text-slate-800 mb-1">${esc(t("contributionFee"))}</p>
             <p>${esc(t("amountPaid"))}: <strong>TZS ${fmtMoney(totalPaid)}</strong> / TZS ${fmtMoney(totalFee)} (${esc(t("balance"))}: TZS ${fmtMoney(Math.max(0, totalFee - totalPaid))})</p>
           </div>
-          ${(s.results || []).length > 0 ? `
+          ${canViewResults() && (s.results || []).length > 0 ? `
             <div class="border-t border-slate-200 pt-3 text-xs">
               <p class="font-bold text-slate-800 mb-1">${esc(t("results"))}</p>
               <ul class="space-y-1">
@@ -1746,11 +2009,86 @@ service cloud.firestore {
       );
     }
 
+    function openStudentIdCardModal(studentId) {
+      const s = state.students.find((x) => x.id === studentId);
+      if (!s) return;
+      const watermarkHtml = state.settings.logoDataUrl
+        ? `<img src="${state.settings.logoDataUrl}" alt="" />`
+        : DEFAULT_LOGO_SVG;
+
+      openModal(
+        t("printIdCard"),
+        `<div class="flex justify-center py-2">
+          <div class="print-card id-card-print relative w-full max-w-[380px] rounded-2xl overflow-hidden border-2 border-emerald-800 bg-white shadow-xl" style="-webkit-print-color-adjust:exact;print-color-adjust:exact;">
+            <!-- Watermark -->
+            <div class="id-watermark" aria-hidden="true">${watermarkHtml}</div>
+
+            <!-- Header with Official ZANSASUA Logo -->
+            <div class="relative z-10 bg-gradient-to-r from-emerald-900 via-teal-800 to-sky-800 text-white px-4 py-3 flex items-center gap-3">
+              ${renderLogoMarkup("w-11 h-11 shrink-0")}
+              <div class="min-w-0 leading-tight">
+                <h4 class="font-extrabold text-sm tracking-wide">ZANSASUA</h4>
+                <p class="text-[9px] text-amber-300 font-bold tracking-wider uppercase">${esc(t("studentIdTitle"))}</p>
+                <p class="text-[9px] text-emerald-100 truncate">Zanzibar Students Association — SUA</p>
+              </div>
+            </div>
+
+            <!-- Gold Accent Stripe -->
+            <div class="relative z-10 h-1 bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500"></div>
+
+            <!-- Body: Passport Photo + Student Details -->
+            <div class="relative z-10 p-4 flex items-start gap-3.5">
+              <div class="shrink-0">
+                ${s.photo
+                  ? `<img src="${s.photo}" alt="${esc(s.name)}" class="w-[88px] h-[112px] rounded-lg object-cover border-2 border-emerald-800 shadow-sm bg-white" />`
+                  : `<div class="w-[88px] h-[112px] rounded-lg bg-emerald-50 border-2 border-emerald-700 text-emerald-800 font-extrabold text-3xl flex flex-col items-center justify-center">
+                      <span>${esc((s.name || "S").charAt(0).toUpperCase())}</span>
+                      <span class="text-[8px] font-semibold text-emerald-600 mt-1 uppercase">Passport</span>
+                    </div>`}
+              </div>
+              <div class="min-w-0 flex-1 space-y-1.5 text-xs">
+                <div>
+                  <p class="text-[9px] font-bold uppercase tracking-wider text-slate-400">${esc(t("fullName"))}</p>
+                  <p class="font-extrabold text-slate-900 text-sm leading-snug break-words">${esc(s.name)}</p>
+                </div>
+                <div>
+                  <p class="text-[9px] font-bold uppercase tracking-wider text-slate-400">${esc(t("regNo"))}</p>
+                  <p class="font-mono font-bold text-emerald-900 text-xs">${esc(s.regNo)}</p>
+                </div>
+                <div>
+                  <p class="text-[9px] font-bold uppercase tracking-wider text-slate-400">${esc(t("course"))}</p>
+                  <p class="font-semibold text-slate-800 text-[11px] leading-snug">${esc(s.course || "-")}</p>
+                </div>
+                <div class="flex items-center gap-2 pt-0.5">
+                  <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 text-[9px] font-bold">${esc(s.year || "-")}</span>
+                  <span class="px-2 py-0.5 rounded bg-sky-100 text-sky-900 text-[9px] font-bold">${esc(t(s.studyStatus || "continuing"))}</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Footer: Student Signature & Official Mark -->
+            <div class="relative z-10 px-4 pb-3 pt-2 border-t border-slate-200 bg-slate-50/80 flex items-end justify-between gap-3">
+              <div class="flex-1">
+                <div class="h-7 border-b-2 border-dotted border-slate-500"></div>
+                <p class="text-[9px] font-bold text-slate-600 mt-1 uppercase tracking-wide">${esc(t("studentSignature"))}</p>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0 pb-0.5">
+                <div class="w-6 h-6">${renderLogoMarkup("w-6 h-6")}</div>
+                <span class="text-[9px] font-extrabold text-emerald-900">ZANSASUA</span>
+              </div>
+            </div>
+          </div>
+        </div>`,
+        `<button type="button" onclick="window.print()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold"><i data-lucide="printer" class="w-4 h-4"></i><span>${esc(t("printIdCard"))}</span></button>
+         <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-200 text-slate-800 text-sm font-semibold">${esc(t("cancel"))}</button>`
+      );
+    }
+
     function exportStudentsCsv() {
-      const headers = ["Name", "RegNo", "Gender", "Origin", "Course", "Year", "Sponsorship", "Email", "Phone", "KinPhone", "Status", "StudentContributionPaidTZS"];
+      const headers = ["Name", "RegNo", "Gender", "Origin", "Course", "Year", "StudyStatus", "Sponsorship", "InsuranceType", "HealthIssue", "Email", "Phone", "KinPhone", "Status", "StudentContributionPaidTZS"];
       const rows = state.students.map((s) => {
         const paid = (s.payments || []).reduce((acc, p) => acc + (Number(p.paid) || 0), 0);
-        return [s.name, s.regNo, s.gender, s.origin, s.course, s.year, normalizeSponsorship(s.sponsorship), s.email, s.phone, s.kinPhone, s.status, paid]
+        return [s.name, s.regNo, s.gender, s.origin, s.course, s.year, s.studyStatus || "continuing", normalizeSponsorship(s.sponsorship), s.insuranceType || "", canViewHealthInfo() ? (s.healthIssue || "") : "", s.email, s.phone, s.kinPhone, s.status, paid]
           .map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",");
       });
       downloadTextFile([headers.join(","), ...rows].join("\n"), `zansasua_students_${new Date().toISOString().slice(0, 10)}.csv`, "text/csv");
@@ -1931,6 +2269,7 @@ service cloud.firestore {
     }
 
     function openStudentResultsModal(studentId) {
+      if (!canViewResults()) { showToast(state.lang === "sw" ? "Huna ruhusa ya kuona matokeo." : "No permission to view results.", "error"); return; }
       const stu = state.students.find((s) => s.id === studentId);
       if (!stu) return;
       const files = state.resultFiles.filter((f) => f.studentId === stu.id);
@@ -1995,6 +2334,7 @@ service cloud.firestore {
     }
 
     function openAddResultModal(studentId) {
+      if (!canViewResults()) { showToast(state.lang === "sw" ? "Huna ruhusa ya kuona au kuongeza matokeo." : "No permission to access results.", "error"); return; }
       const stu = state.students.find((s) => s.id === studentId);
       if (!stu) return;
       openModal(
@@ -2031,6 +2371,7 @@ service cloud.firestore {
     }
 
     async function deleteResultRecord(studentId, resId) {
+      if (!canViewResults()) { showToast(state.lang === "sw" ? "Huna ruhusa ya kufuta matokeo." : "No permission to delete results.", "error"); return; }
       const stu = state.students.find((s) => s.id === studentId);
       if (!stu) return;
       const updated = (stu.results || []).filter((r) => r.id !== resId);
@@ -2040,6 +2381,7 @@ service cloud.firestore {
     }
 
     function viewResultFileModal(fileId) {
+      if (!canViewResults()) { showToast(state.lang === "sw" ? "Huna ruhusa ya kuona faili za matokeo." : "No permission to view result files.", "error"); return; }
       const f = state.resultFiles.find((x) => x.id === fileId);
       if (!f) return;
       const isPdf = (f.fileType || "").includes("pdf") || (f.fileName || "").toLowerCase().endsWith(".pdf");
@@ -2059,11 +2401,94 @@ service cloud.firestore {
     // =========================================================================
     function renderAdminPayments() {
       const editable = canEditFinance();
+      const ledgerEditable = canEditFinanceLedger();
       const selectedId = state.selectedStudentId || (state.students[0]?.id || "");
       const stu = state.students.find((s) => s.id === selectedId);
 
+      // Finance totals (auto student contributions + manual collections vs expenses)
+      let contributionPaidTotal = 0;
+      state.students.forEach((s) => {
+        (s.payments || []).forEach((p) => { contributionPaidTotal += Number(p.paid) || 0; });
+      });
+      const manualCollectionsTotal = state.financeEntries
+        .filter((e) => e.type === "collection")
+        .reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+      const totalCollections = contributionPaidTotal + manualCollectionsTotal;
+      const totalExpenses = state.financeEntries
+        .filter((e) => e.type === "expense")
+        .reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+      const remainingCash = totalCollections - totalExpenses;
+
       return `
         <div class="space-y-5">
+          <!-- Finance Summary Ledger: Makusanyo, Matumizi, Hela Zilizobakia -->
+          <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="font-bold text-slate-900 text-base">${esc(t("financeLedgerTitle"))}</h2>
+              ${ledgerEditable ? `
+                <div class="flex flex-wrap items-center gap-2">
+                  <button type="button" onclick="openFinanceEntryModal('collection')" class="px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold">+ ${esc(t("addCollection"))}</button>
+                  <button type="button" onclick="openFinanceEntryModal('expense')" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold">+ ${esc(t("addExpense"))}</button>
+                </div>
+              ` : `<span class="text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-lg">${esc(t("financeLedgerOnlyNote"))}</span>`}
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div class="p-4 rounded-xl bg-emerald-50 border border-emerald-200">
+                <p class="text-xs font-semibold text-emerald-800">${esc(t("collections"))}</p>
+                <p class="text-2xl font-extrabold text-emerald-900 mt-1">TZS ${fmtMoney(totalCollections)}</p>
+                <p class="text-[11px] text-emerald-700 mt-1">TZS ${fmtMoney(contributionPaidTotal)} (${esc(t("fromContributions"))}) + TZS ${fmtMoney(manualCollectionsTotal)}</p>
+              </div>
+              <div class="p-4 rounded-xl bg-rose-50 border border-rose-200">
+                <p class="text-xs font-semibold text-rose-800">${esc(t("expenses"))}</p>
+                <p class="text-2xl font-extrabold text-rose-900 mt-1">TZS ${fmtMoney(totalExpenses)}</p>
+              </div>
+              <div class="p-4 rounded-xl ${remainingCash >= 0 ? "bg-sky-50 border-sky-200" : "bg-amber-50 border-amber-300"} border">
+                <p class="text-xs font-semibold ${remainingCash >= 0 ? "text-sky-800" : "text-amber-900"}">${esc(t("remainingBalance"))}</p>
+                <p class="text-2xl font-extrabold ${remainingCash >= 0 ? "text-sky-900" : "text-rose-700"} mt-1">TZS ${fmtMoney(remainingCash)}</p>
+              </div>
+            </div>
+            ${state.financeEntries.length > 0 ? `
+              <div class="overflow-x-auto border border-slate-100 rounded-xl">
+                <table class="w-full text-left text-xs">
+                  <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                    <tr>
+                      <th class="px-3 py-2.5 font-bold">Date</th>
+                      <th class="px-3 py-2.5 font-bold">Type</th>
+                      <th class="px-3 py-2.5 font-bold">${esc(t("entryTitle"))}</th>
+                      <th class="px-3 py-2.5 font-bold">${esc(t("entryAmount"))}</th>
+                      <th class="px-3 py-2.5 font-bold text-right">${esc(t("receiptCol"))} / Action</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100">
+                    ${state.financeEntries.map((fe) => `
+                      <tr>
+                        <td class="px-3 py-2 text-slate-500 whitespace-nowrap">${esc(fe.date || fmtDate(fe.createdAt))}</td>
+                        <td class="px-3 py-2">
+                          <span class="px-2 py-0.5 rounded-full font-bold text-[10px] ${fe.type === "collection" ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800"}">
+                            ${esc(fe.type === "collection" ? t("collections") : t("expenses"))}
+                          </span>
+                        </td>
+                        <td class="px-3 py-2">
+                          <p class="font-semibold text-slate-900">${esc(fe.title)}</p>
+                          ${fe.notes ? `<p class="text-[11px] text-slate-500">${esc(fe.notes)}</p>` : ""}
+                        </td>
+                        <td class="px-3 py-2 font-bold ${fe.type === "collection" ? "text-emerald-700" : "text-rose-600"}">
+                          ${fe.type === "collection" ? "+" : "-"} TZS ${fmtMoney(fe.amount)}
+                        </td>
+                        <td class="px-3 py-2 text-right whitespace-nowrap">
+                          <div class="inline-flex items-center gap-1">
+                            <button type="button" onclick="openFinanceReceiptModal('${fe.id}')" title="${esc(t("printReceipt"))}" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-800 font-bold text-[11px]"><i data-lucide="printer" class="w-3.5 h-3.5"></i><span>${esc(t("receiptCol"))}</span></button>
+                            ${ledgerEditable ? `<button type="button" onclick="deleteFinanceEntry('${fe.id}')" title="${esc(t("delete"))}" class="p-1 rounded-lg text-rose-600 hover:bg-rose-100"><i data-lucide="trash-2" class="w-4 h-4"></i></button>` : ""}
+                          </div>
+                        </td>
+                      </tr>
+                    `).join("")}
+                  </tbody>
+                </table>
+              </div>
+            ` : ""}
+          </div>
+
           ${!editable ? `
             <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-900 flex items-center gap-2">
               <i data-lucide="lock" class="w-4 h-4 shrink-0"></i>
@@ -2094,12 +2519,12 @@ service cloud.firestore {
                       <th class="px-4 py-3 font-bold">${esc(t("balance"))}</th>
                       <th class="px-4 py-3 font-bold">${esc(t("paymentMethod"))} / ${esc(t("receiptNo"))}</th>
                       <th class="px-4 py-3 font-bold">Status</th>
-                      ${editable ? `<th class="px-4 py-3 font-bold text-right">Action</th>` : ""}
+                      <th class="px-4 py-3 font-bold text-right">${esc(t("receiptCol"))} / Action</th>
                     </tr>
                   </thead>
                   <tbody class="divide-y divide-slate-100">
                     ${(stu.payments || []).length === 0
-                      ? `<tr><td colspan="${editable ? 7 : 6}" class="px-4 py-6 text-center text-slate-500">${esc(t("noData"))}</td></tr>`
+                      ? `<tr><td colspan="7" class="px-4 py-6 text-center text-slate-500">${esc(t("noData"))}</td></tr>`
                       : stu.payments.map((p) => {
                         const bal = Math.max(0, (Number(p.fee) || 0) - (Number(p.paid) || 0));
                         const st = bal === 0 && Number(p.paid) > 0 ? "paid" : Number(p.paid) > 0 ? "partial" : "unpaid";
@@ -2111,7 +2536,12 @@ service cloud.firestore {
                             <td class="px-4 py-3 font-bold ${bal > 0 ? "text-rose-600" : "text-slate-500"}">TZS ${fmtMoney(bal)}</td>
                             <td class="px-4 py-3">${esc(p.method || "-")} &middot; <span class="font-mono">${esc(p.receipt || "-")}</span></td>
                             <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full font-semibold ${st === "paid" ? "bg-emerald-100 text-emerald-800" : st === "partial" ? "bg-amber-100 text-amber-800" : "bg-rose-100 text-rose-800"}">${esc(t(st))}</span></td>
-                            ${editable ? `<td class="px-4 py-3 text-right"><button type="button" onclick="deletePaymentRecord('${stu.id}', '${p.id}')" class="p-1.5 rounded-lg text-rose-600 hover:bg-rose-100"><i data-lucide="trash-2" class="w-4 h-4"></i></button></td>` : ""}
+                            <td class="px-4 py-3 text-right whitespace-nowrap">
+                              <div class="inline-flex items-center gap-1">
+                                ${Number(p.paid) > 0 ? `<button type="button" onclick="openPaymentReceiptModal('${stu.id}', '${p.id}')" title="${esc(t("printReceipt"))}" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold text-[11px]"><i data-lucide="printer" class="w-3.5 h-3.5"></i><span>${esc(t("receiptCol"))}</span></button>` : ""}
+                                ${editable ? `<button type="button" onclick="deletePaymentRecord('${stu.id}', '${p.id}')" title="${esc(t("delete"))}" class="p-1.5 rounded-lg text-rose-600 hover:bg-rose-100"><i data-lucide="trash-2" class="w-4 h-4"></i></button>` : ""}
+                              </div>
+                            </td>
                           </tr>
                         `;
                       }).join("")}
@@ -2182,7 +2612,219 @@ service cloud.firestore {
         await recordActivity("Finance", "Recorded Contribution Fee", `${stu.name} (${rec.semester}) - Paid TZS ${fmtMoney(rec.paid)}`);
         closeModal();
         showToast(state.lang === "sw" ? "Malipo yamerekodiwa!" : "Payment recorded!", "success");
+        if (rec.paid > 0) {
+          openPaymentReceiptModal(stu.id, rec.id);
+        }
       });
+    }
+
+    function openFinanceEntryModal(type) {
+      if (!canEditFinanceLedger()) { showToast(t("financeLedgerOnlyNote"), "error"); return; }
+      const isCol = type === "collection";
+      openModal(
+        isCol ? t("addCollection") : t("addExpense"),
+        `<form id="financeEntryForm" class="space-y-3 text-sm">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("entryTitle"))} *</label>
+            <input name="title" required placeholder="${isCol ? (state.lang === "sw" ? "mf. Mchango wa Harambee..." : "e.g. Fundraising...") : (state.lang === "sw" ? "mf. Gharama za Kikao..." : "e.g. Meeting expenses...")}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("entryAmount"))} *</label>
+              <input name="amount" type="number" min="1" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Date *</label>
+              <input name="date" type="date" required value="${new Date().toISOString().slice(0, 10)}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("entryNotes"))}</label>
+            <input name="notes" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+        </form>`,
+        `<button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-200 text-slate-800 text-sm font-semibold">${esc(t("cancel"))}</button>
+         <button type="submit" form="financeEntryForm" class="px-4 py-2 rounded-xl ${isCol ? "bg-emerald-700 hover:bg-emerald-800" : "bg-rose-600 hover:bg-rose-700"} text-white text-sm font-bold">${esc(t("save"))}</button>`
+      );
+      document.getElementById("financeEntryForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const admin = getCurrentAdmin();
+        const rec = {
+          id: uid("fin"),
+          type,
+          title: fd.get("title").trim(),
+          amount: Number(fd.get("amount")) || 0,
+          date: fd.get("date"),
+          notes: (fd.get("notes") || "").trim(),
+          recordedBy: admin ? admin.username : "finance",
+          createdAt: new Date().toISOString()
+        };
+        await dbSave("zansasua_finance", rec.id, rec);
+        await recordActivity("Finance", isCol ? "Added Collection" : "Added Expense", `${rec.title} — TZS ${fmtMoney(rec.amount)}`);
+        closeModal();
+        showToast(state.lang === "sw" ? "Rekodi ya fedha imehifadhiwa!" : "Finance entry saved!", "success");
+        openFinanceReceiptModal(rec.id);
+      });
+    }
+
+    function openPaymentReceiptModal(studentId, payId) {
+      const stu = state.students.find((s) => s.id === studentId);
+      if (!stu) return;
+      const p = (stu.payments || []).find((x) => x.id === payId);
+      if (!p) return;
+      const fee = Number(p.fee) || 0;
+      const paid = Number(p.paid) || 0;
+      const bal = Math.max(0, fee - paid);
+      const st = bal === 0 && paid > 0 ? "paid" : paid > 0 ? "partial" : "unpaid";
+      const refNo = p.receipt || p.id.toUpperCase();
+
+      openModal(
+        t("printReceipt"),
+        `<div class="print-card border-2 border-emerald-800 rounded-2xl p-5 bg-white space-y-4">
+          <div class="flex items-center justify-between gap-3 border-b-2 border-slate-200 pb-3">
+            <div class="flex items-center gap-3">
+              ${renderLogoMarkup("w-12 h-12")}
+              <div>
+                <h4 class="font-extrabold text-emerald-900 text-base">ZANSASUA</h4>
+                <p class="text-[11px] text-slate-500">${esc(t("appSubtitle"))}</p>
+              </div>
+            </div>
+            <div class="text-right">
+              <span class="inline-block px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-900 text-[10px] font-extrabold tracking-wide">${esc(t("officialReceipt"))}</span>
+              <p class="text-[11px] font-mono text-slate-600 mt-1">#${esc(refNo)}</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs bg-slate-50 rounded-xl p-3.5 border border-slate-200">
+            <div>
+              <p class="text-slate-500">${esc(t("fullName"))}</p>
+              <p class="font-bold text-slate-900 text-sm">${esc(stu.name)}</p>
+              <p class="font-mono text-slate-700 mt-0.5">${esc(stu.regNo)}</p>
+            </div>
+            <div class="sm:text-right">
+              <p class="text-slate-500">${esc(t("course"))}</p>
+              <p class="font-semibold text-slate-800">${esc(stu.course || "-")} (${esc(stu.year || "-")})</p>
+              <p class="text-slate-500 mt-1">${fmtDate(p.date)}</p>
+            </div>
+          </div>
+
+          <div class="border border-slate-200 rounded-xl overflow-hidden text-xs">
+            <div class="px-4 py-2.5 bg-slate-100 font-bold text-slate-700 flex justify-between">
+              <span>${esc(t("contributionFee"))}</span>
+              <span>${esc(p.semester)}</span>
+            </div>
+            <div class="p-4 space-y-2">
+              <div class="flex justify-between">
+                <span class="text-slate-600">${esc(t("feeAmount"))}</span>
+                <span class="font-semibold">TZS ${fmtMoney(fee)}</span>
+              </div>
+              <div class="flex justify-between text-sm border-t border-slate-100 pt-2">
+                <span class="font-bold text-emerald-900">${esc(t("amountPaid"))}</span>
+                <span class="font-extrabold text-emerald-700">TZS ${fmtMoney(paid)}</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-slate-600">${esc(t("balance"))}</span>
+                <span class="font-bold ${bal > 0 ? "text-rose-600" : "text-slate-600"}">TZS ${fmtMoney(bal)}</span>
+              </div>
+              <div class="flex justify-between border-t border-slate-100 pt-2">
+                <span class="text-slate-600">${esc(t("paymentMethod"))}</span>
+                <span class="font-semibold text-slate-800">${esc(p.method || "-")}</span>
+              </div>
+              <div class="flex justify-between items-center">
+                <span class="text-slate-600">Status</span>
+                <span class="px-2 py-0.5 rounded-full font-bold text-[10px] ${st === "paid" ? "bg-emerald-100 text-emerald-800" : st === "partial" ? "bg-amber-100 text-amber-800" : "bg-rose-100 text-rose-800"}">${esc(t(st))}</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="pt-4 flex items-end justify-between text-[11px] text-slate-500">
+            <div>
+              <div class="w-36 border-b border-slate-400 mb-1"></div>
+              <p>${esc(t("signature"))} (Finance / ZANSASUA)</p>
+            </div>
+            <p class="text-right">ZANSASUA Cloud v3.0</p>
+          </div>
+        </div>`,
+        `<button type="button" onclick="window.print()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold"><i data-lucide="printer" class="w-4 h-4"></i><span>${esc(t("printReceipt"))}</span></button>
+         <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-200 text-slate-800 text-sm font-semibold">${esc(t("cancel"))}</button>`
+      );
+    }
+
+    function openFinanceReceiptModal(entryId) {
+      if (!getCurrentAdmin()) return;
+      const fe = state.financeEntries.find((x) => x.id === entryId);
+      if (!fe) return;
+      const isCol = fe.type === "collection";
+      const badgeText = isCol ? t("collectionReceipt") : t("expenseVoucher");
+      const accentBorder = isCol ? "border-emerald-800" : "border-rose-700";
+      const accentBadge = isCol ? "bg-emerald-100 text-emerald-900" : "bg-rose-100 text-rose-900";
+      const accentAmount = isCol ? "text-emerald-700" : "text-rose-700";
+
+      openModal(
+        t("printReceipt"),
+        `<div class="print-card border-2 ${accentBorder} rounded-2xl p-5 bg-white space-y-4">
+          <div class="flex items-center justify-between gap-3 border-b-2 border-slate-200 pb-3">
+            <div class="flex items-center gap-3">
+              ${renderLogoMarkup("w-12 h-12")}
+              <div>
+                <h4 class="font-extrabold text-slate-900 text-base">ZANSASUA</h4>
+                <p class="text-[11px] text-slate-500">${esc(t("appSubtitle"))}</p>
+              </div>
+            </div>
+            <div class="text-right">
+              <span class="inline-block px-2.5 py-1 rounded-lg ${accentBadge} text-[10px] font-extrabold tracking-wide">${esc(badgeText)}</span>
+              <p class="text-[11px] font-mono text-slate-600 mt-1">#${esc(fe.id.toUpperCase())}</p>
+            </div>
+          </div>
+
+          <div class="space-y-2.5 text-xs bg-slate-50 rounded-xl p-4 border border-slate-200">
+            <div class="flex justify-between gap-2">
+              <span class="text-slate-500">Date</span>
+              <span class="font-semibold text-slate-800">${esc(fe.date || fmtDate(fe.createdAt))}</span>
+            </div>
+            <div class="flex justify-between gap-2">
+              <span class="text-slate-500">${esc(t("entryTitle"))}</span>
+              <span class="font-bold text-slate-900 text-right">${esc(fe.title)}</span>
+            </div>
+            ${fe.notes ? `
+              <div class="border-t border-slate-200 pt-2">
+                <p class="text-slate-500 mb-0.5">${esc(t("entryNotes"))}</p>
+                <p class="text-slate-700 whitespace-pre-wrap">${esc(fe.notes)}</p>
+              </div>
+            ` : ""}
+            <div class="flex justify-between items-center border-t border-slate-200 pt-3">
+              <span class="font-bold text-slate-800">${esc(t("entryAmount"))}</span>
+              <span class="text-xl font-extrabold ${accentAmount}">TZS ${fmtMoney(fe.amount)}</span>
+            </div>
+            <div class="flex justify-between gap-2 pt-1">
+              <span class="text-slate-500">${esc(t("recordedBy"))}</span>
+              <span class="font-semibold text-slate-800">@${esc(fe.recordedBy || "finance")}</span>
+            </div>
+          </div>
+
+          <div class="pt-4 grid grid-cols-2 gap-6 text-[11px] text-slate-500">
+            <div>
+              <div class="border-b border-slate-400 mb-1 h-5"></div>
+              <p>${esc(t("signature"))} (Finance)</p>
+            </div>
+            <div>
+              <div class="border-b border-slate-400 mb-1 h-5"></div>
+              <p>${esc(t("signature"))} (Chairman / Mlezi)</p>
+            </div>
+          </div>
+        </div>`,
+        `<button type="button" onclick="window.print()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold"><i data-lucide="printer" class="w-4 h-4"></i><span>${esc(t("printReceipt"))}</span></button>
+         <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-200 text-slate-800 text-sm font-semibold">${esc(t("cancel"))}</button>`
+      );
+    }
+
+    async function deleteFinanceEntry(id) {
+      if (!canEditFinanceLedger()) { showToast(t("financeLedgerOnlyNote"), "error"); return; }
+      const item = state.financeEntries.find((x) => x.id === id);
+      await dbDelete("zansasua_finance", id);
+      if (item) await recordActivity("Finance", "Deleted Finance Entry", `${item.title} (TZS ${fmtMoney(item.amount)})`);
+      showToast(state.lang === "sw" ? "Rekodi imefutwa." : "Entry deleted.", "info");
     }
 
     async function deletePaymentRecord(studentId, payId) {
@@ -2325,12 +2967,15 @@ service cloud.firestore {
                 ? "Bango la matangazo rasmi la ZANSASUA — matangazo ya viongozi wote yanaonekana kwa wanafunzi wote."
                 : "Official ZANSASUA notice board — announcements posted by leaders appear to all students in real time."}</p>
             </div>
-            ${isAdmin ? `
-              <button type="button" onclick="openAnnouncementModal()" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-sm">
-                <i data-lucide="plus" class="w-4 h-4"></i>
-                <span>${esc(t("postAnnouncement"))}</span>
-              </button>
-            ` : ""}
+            <div class="flex flex-wrap items-center gap-2">
+              ${notificationsButtonHtml()}
+              ${isAdmin ? `
+                <button type="button" onclick="openAnnouncementModal()" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-sm">
+                  <i data-lucide="plus" class="w-4 h-4"></i>
+                  <span>${esc(t("postAnnouncement"))}</span>
+                </button>
+              ` : ""}
+            </div>
           </div>
 
           ${state.announcements.length === 0
@@ -2551,6 +3196,27 @@ service cloud.firestore {
             </div>
 
             <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-3">
+              <h3 class="font-bold text-slate-900 text-sm">${esc(t("studentEditSettingTitle"))}</h3>
+              <div class="flex items-center justify-between gap-3 p-3 rounded-xl border ${state.settings.allowStudentEdit !== false ? "bg-emerald-50 border-emerald-200" : "bg-rose-50 border-rose-200"}">
+                <div class="text-xs">
+                  <p class="font-bold ${state.settings.allowStudentEdit !== false ? "text-emerald-900" : "text-rose-900"}">
+                    ${state.settings.allowStudentEdit !== false
+                      ? (state.lang === "sw" ? "Wazi: Wanafunzi Wanaweza Kurekebisha" : "Open: Students Can Edit")
+                      : (state.lang === "sw" ? "Imefungwa: Wanafunzi Hawawezi Kurekebisha" : "Locked: Editing Disabled")}
+                  </p>
+                  <p class="text-[11px] text-slate-600 mt-0.5">${esc(t("allowStudentEditLabel"))}</p>
+                </div>
+                ${canToggleStudentEdit() ? `
+                  <button type="button" onclick="toggleStudentEditPermission()" class="shrink-0 px-3.5 py-2 rounded-xl text-xs font-bold text-white ${state.settings.allowStudentEdit !== false ? "bg-rose-600 hover:bg-rose-700" : "bg-emerald-700 hover:bg-emerald-800"}">
+                    ${state.settings.allowStudentEdit !== false
+                      ? (state.lang === "sw" ? "Funga" : "Lock")
+                      : (state.lang === "sw" ? "Fungua" : "Open")}
+                  </button>
+                ` : ""}
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-3">
               <h3 class="font-bold text-slate-900 text-sm">${state.lang === "sw" ? "Nakala ya Akiba (Backup)" : "Database Backup"}</h3>
               <div class="flex flex-wrap gap-2">
                 <button type="button" onclick="exportFullJsonBackup()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold">${state.lang === "sw" ? "Pakua Backup (JSON)" : "Download JSON Backup"}</button>
@@ -2628,6 +3294,22 @@ service cloud.firestore {
       await recordActivity("Controls", a.active ? "Disabled Leader" : "Enabled Leader", `@${a.username}`);
     }
 
+    async function toggleStudentEditPermission() {
+      if (!canToggleStudentEdit()) {
+        showToast(state.lang === "sw" ? "Huna ruhusa ya kubadili mpangilio huu." : "No permission to change this setting.", "error");
+        return;
+      }
+      const next = !(state.settings.allowStudentEdit !== false);
+      await dbSaveMeta("settings", { allowStudentEdit: next });
+      await recordActivity("Controls", next ? "Opened Student Profile Editing" : "Locked Student Profile Editing", `allowStudentEdit=${next}`);
+      showToast(
+        next
+          ? (state.lang === "sw" ? "Sasa wanafunzi wanaweza kurekebisha taarifa zao." : "Students can now edit their profiles.")
+          : (state.lang === "sw" ? "Marekebisho ya taarifa za wanafunzi yamefungwa." : "Student profile editing is now locked."),
+        "success"
+      );
+    }
+
     function exportFullJsonBackup() {
       const payload = {
         exportedAt: new Date().toISOString(),
@@ -2636,6 +3318,7 @@ service cloud.firestore {
         admins: state.admins,
         comments: state.comments,
         announcements: state.announcements,
+        financeEntries: state.financeEntries,
         logs: state.logs
       };
       downloadTextFile(JSON.stringify(payload, null, 2), `zansasua_backup_${new Date().toISOString().slice(0, 10)}.json`, "application/json");
@@ -2681,7 +3364,7 @@ service cloud.firestore {
                 <button type="button" onclick="setActiveTab('${item.id}')"
                   class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition ${state.activeTab === item.id ? "bg-emerald-700 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100"}">
                   <i data-lucide="${item.icon}" class="w-4 h-4"></i>
-                  <span>${esc(item.label)}</span>${item.id === "announcements" && state.announcements.length > 0 ? `<span class="ml-1 px-1.5 py-0.5 text-[10px] rounded-full bg-amber-500 text-white font-bold">${state.announcements.length}</span>` : ""}
+                  <span>${esc(item.label)}</span>${item.id === "announcements" && getUnreadAnnouncementsCount() > 0 ? `<span class="ml-1 px-1.5 py-0.5 text-[10px] rounded-full bg-rose-600 text-white font-bold animate-pulse">${getUnreadAnnouncementsCount()}</span>` : ""}
                 </button>
               `).join("")}
             </nav>
@@ -2699,6 +3382,9 @@ service cloud.firestore {
     }
 
     function renderStudentProfileTab(stu) {
+      const canEdit = state.settings.allowStudentEdit !== false;
+      const dis = canEdit ? "" : "disabled";
+      const disCls = canEdit ? "" : "bg-slate-100 text-slate-500 cursor-not-allowed";
       return `
         <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-5">
           <div class="flex flex-wrap items-center justify-between gap-3">
@@ -2712,7 +3398,10 @@ service cloud.firestore {
                 <span class="inline-block mt-1 px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">${esc(normalizeSponsorship(stu.sponsorship))}</span>
               </div>
             </div>
-            <button type="button" onclick="openStudentCardModal('${stu.id}')" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold">${esc(t("printCard"))}</button>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="openStudentIdCardModal('${stu.id}')" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-sm"><i data-lucide="id-card" class="w-4 h-4"></i><span>${esc(t("printIdCard"))}</span></button>
+              <button type="button" onclick="openStudentCardModal('${stu.id}')" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold">${esc(t("printCard"))}</button>
+            </div>
           </div>
 
           ${state.announcements.length > 0 ? `
@@ -2728,36 +3417,64 @@ service cloud.firestore {
             </div>
           ` : ""}
 
+          ${!canEdit ? `
+            <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-900 flex items-center gap-2">
+              <i data-lucide="lock" class="w-4 h-4 shrink-0"></i>
+              <span>${esc(t("studentEditLockedMsg"))}</span>
+            </div>
+          ` : ""}
+
           <form id="studentSelfEditForm" class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-slate-100 text-sm">
             <div>
               <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("origin"))}</label>
-              <input name="origin" value="${esc(stu.origin || "")}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+              <input name="origin" ${dis} value="${esc(stu.origin || "")}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm ${disCls}" />
             </div>
             <div>
               <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("sponsorship"))}</label>
-              <select name="sponsorship" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+              <select name="sponsorship" ${dis} class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white ${disCls}">
                 ${SPONSORSHIPS.map((sp) => `<option value="${sp}" ${normalizeSponsorship(stu.sponsorship) === sp ? "selected" : ""}>${sp}</option>`).join("")}
               </select>
             </div>
             <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("studyStatus"))}</label>
+              <select name="studyStatus" ${dis} class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white ${disCls}">
+                <option value="continuing" ${(stu.studyStatus || "continuing") === "continuing" ? "selected" : ""}>${esc(t("continuing"))}</option>
+                <option value="graduated" ${stu.studyStatus === "graduated" ? "selected" : ""}>${esc(t("graduated"))}</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("insuranceType"))}</label>
+              <select name="insuranceType" ${dis} class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white ${disCls}">
+                <option value="NHIF" ${(stu.insuranceType || "NHIF") === "NHIF" ? "selected" : ""}>NHIF</option>
+                <option value="ZHIF" ${stu.insuranceType === "ZHIF" ? "selected" : ""}>ZHIF</option>
+                <option value="None" ${stu.insuranceType === "None" ? "selected" : ""}>${esc(t("insuranceNone"))}</option>
+              </select>
+            </div>
+            <div>
               <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("email"))}</label>
-              <input name="email" type="email" value="${esc(stu.email || "")}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+              <input name="email" ${dis} type="email" value="${esc(stu.email || "")}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm ${disCls}" />
             </div>
             <div>
               <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("phone"))}</label>
-              <input name="phone" value="${esc(stu.phone || "")}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+              <input name="phone" ${dis} value="${esc(stu.phone || "")}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm ${disCls}" />
             </div>
             <div>
               <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("kinPhone"))}</label>
-              <input name="kinPhone" value="${esc(stu.kinPhone || "")}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+              <input name="kinPhone" ${dis} value="${esc(stu.kinPhone || "")}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm ${disCls}" />
             </div>
             <div>
               <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("passportPhoto"))}</label>
-              <input name="photo" type="file" accept="image/*" class="w-full text-xs" />
+              <input name="photo" ${dis} type="file" accept="image/*" class="w-full text-xs ${canEdit ? "" : "opacity-50"}" />
             </div>
-            <div class="sm:col-span-2 flex justify-end">
-              <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold">${esc(t("save"))}</button>
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-semibold text-slate-700 mb-1">${esc(t("healthIssue"))}</label>
+              <input name="healthIssue" ${dis} value="${esc(stu.healthIssue || "")}" placeholder="${esc(t("healthIssuePlaceholder"))}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm ${disCls}" />
             </div>
+            ${canEdit ? `
+              <div class="sm:col-span-2 flex justify-end">
+                <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold">${esc(t("save"))}</button>
+              </div>
+            ` : ""}
           </form>
         </div>
       `;
@@ -2840,11 +3557,12 @@ service cloud.firestore {
                   <th class="px-4 py-3 font-bold">${esc(t("amountPaid"))}</th>
                   <th class="px-4 py-3 font-bold">${esc(t("balance"))}</th>
                   <th class="px-4 py-3 font-bold">${esc(t("receiptNo"))}</th>
+                  <th class="px-4 py-3 font-bold text-right">${esc(t("receiptCol"))}</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
                 ${payments.length === 0
-                  ? `<tr><td colspan="5" class="px-4 py-6 text-center text-slate-500">${esc(t("noData"))}</td></tr>`
+                  ? `<tr><td colspan="6" class="px-4 py-6 text-center text-slate-500">${esc(t("noData"))}</td></tr>`
                   : payments.map((p) => {
                     const bal = Math.max(0, (Number(p.fee) || 0) - (Number(p.paid) || 0));
                     return `
@@ -2854,6 +3572,11 @@ service cloud.firestore {
                         <td class="px-4 py-3 font-bold text-emerald-700">TZS ${fmtMoney(p.paid)}</td>
                         <td class="px-4 py-3 font-bold ${bal > 0 ? "text-rose-600" : "text-slate-500"}">TZS ${fmtMoney(bal)}</td>
                         <td class="px-4 py-3 font-mono">${esc(p.receipt || "-")}</td>
+                        <td class="px-4 py-3 text-right whitespace-nowrap">
+                          ${Number(p.paid) > 0
+                            ? `<button type="button" onclick="openPaymentReceiptModal('${stu.id}', '${p.id}')" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-[11px]"><i data-lucide="printer" class="w-3.5 h-3.5"></i><span>${esc(t("printReceipt"))}</span></button>`
+                            : `<span class="text-slate-400">-</span>`}
+                        </td>
                       </tr>
                     `;
                   }).join("")}
@@ -3025,6 +3748,9 @@ service cloud.firestore {
             email: fd.get("email").trim(),
             phone: fd.get("phone").trim(),
             kinPhone: fd.get("kinPhone").trim(),
+            studyStatus: fd.get("studyStatus") || "continuing",
+            insuranceType: fd.get("insuranceType") || "NHIF",
+            healthIssue: (fd.get("healthIssue") || "").trim(),
             username: uname,
             password: fd.get("password").trim(),
             photo,
@@ -3074,6 +3800,10 @@ service cloud.firestore {
       if (selfEdit) {
         selfEdit.addEventListener("submit", async (e) => {
           e.preventDefault();
+          if (state.settings.allowStudentEdit === false) {
+            showToast(t("studentEditLockedMsg"), "error");
+            return;
+          }
           const stu = getCurrentStudent();
           const fd = new FormData(e.target);
           let photo = stu.photo || "";
@@ -3085,6 +3815,9 @@ service cloud.firestore {
             ...stu,
             origin: fd.get("origin").trim(),
             sponsorship: normalizeSponsorship(fd.get("sponsorship")),
+            studyStatus: fd.get("studyStatus") || "continuing",
+            insuranceType: fd.get("insuranceType") || "NHIF",
+            healthIssue: (fd.get("healthIssue") || "").trim(),
             email: fd.get("email").trim(),
             phone: fd.get("phone").trim(),
             kinPhone: fd.get("kinPhone").trim(),
